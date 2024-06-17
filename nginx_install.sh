@@ -21,12 +21,16 @@ done
 
 # 检查并设置 PATH 环境变量
 if ! echo $PATH | grep -q "/usr/bin"; then
-    echo 'export PATH=$PATH:/usr/bin' >> ~/.bashrc
+    if ! grep -q 'export PATH=$PATH:/usr/bin' ~/.bashrc; then
+        echo 'export PATH=$PATH:/usr/bin' >> ~/.bashrc
+    fi
     source ~/.bashrc
 fi
 
 if ! echo $PATH | grep -q "/usr/local/bin"; then
-    echo 'export PATH=$PATH:/usr/local/bin' >> ~/.bashrc
+    if ! grep -q 'export PATH=$PATH:/usr/local/bin' ~/.bashrc; then
+        echo 'export PATH=$PATH:/usr/local/bin' >> ~/.bashrc
+    fi
     source ~/.bashrc
 fi
 

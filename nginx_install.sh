@@ -1,0 +1,65 @@
+#!/bin/bash
+
+# 获取Nginx版本和安装目录
+read -p "请输入要安装的Nginx版本（例如1.20.1）： " NGINX_VERSION
+read -p "请输入Nginx安装目录（例如/usr/local/nginx）： " NGINX_DIR
+
+# 定义需要的依赖包
+DEPENDENCIES=("gcc" "g++" "libpcre3-dev" "zlib1g-dev" "libssl-dev" "make" "wget")
+
+# 检查依赖并安装缺失的依赖
+for package in "${DEPENDENCIES[@]}"
+do
+    if ! dpkg -l | grep -q $package; then
+        echo "$package 未安装。正在安装..."
+        sudo apt-get update
+        sudo apt-get install -y $package
+    else
+        echo "$package 已经安装。"
+    fi
+done
+
+# 检查并设置 PATH 环境变量
+if ! echo $PATH | grep -q "/usr/bin"; then
+    export PATH=$PATH:/usr/bin
+fi
+
+if ! echo $PATH | grep -q "/usr/local/bin"; then
+    export PATH=$PATH:/usr/local/bin
+fi
+
+# 下载并解压Nginx
+if [ -d "$NGINX_DIR" ]; then
+    echo "Nginx目录已经存在。退出安装..."
+    exit 1
+fi
+
+echo "下载Nginx..."
+wget http://nginx.org/download/nginx-$NGINX_VERSION.tar.gz
+if [ $? -ne 0 ]; then
+    echo "下载Nginx失败，请检查版本号和网络连接。"
+    exit 1
+fi
+
+tar -zxvf nginx-$NGINX_VERSION.tar.gz
+cd nginx-$NGINX_VERSION
+
+# 配置、编译和安装Nginx
+echo "配置Nginx并添加SSL模块..."
+./configure --prefix=$NGINX_DIR --with-http_ssl_module
+make
+sudo make install
+
+# 检查Nginx是否成功安装
+if [ $? -eq 0 ]; then
+    echo "Nginx成功安装在 $NGINX_DIR"
+else
+    echo "Nginx安装失败"
+    exit 1
+fi
+
+# 清理临时文件
+cd ..
+rm -rf nginx-$NGINX_VERSION.tar.gz nginx-$NGINX_VERSION
+
+echo "Nginx安装完成。"

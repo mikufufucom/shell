@@ -26,17 +26,17 @@ done
 
 # 检查并设置 PATH 环境变量
 if ! echo $PATH | grep -q "/usr/bin"; then
-    if ! grep -q 'export PATH=$PATH:/usr/bin' ~/.bashrc; then
+    if ! grep -q 'export PATH=\$PATH:/usr/bin' ~/.bashrc; then
         echo 'export PATH=$PATH:/usr/bin' >> ~/.bashrc
     fi
-    source ~/.bashrc
+    export PATH=$PATH:/usr/bin
 fi
 
 if ! echo $PATH | grep -q "/usr/local/bin"; then
-    if ! grep -q 'export PATH=$PATH:/usr/local/bin' ~/.bashrc; then
+    if ! grep -q 'export PATH=\$PATH:/usr/local/bin' ~/.bashrc; then
         echo 'export PATH=$PATH:/usr/local/bin' >> ~/.bashrc
     fi
-    source ~/.bashrc
+    export PATH=$PATH:/usr/local/bin
 fi
 
 # 检查 make 命令是否可用

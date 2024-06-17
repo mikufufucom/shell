@@ -14,6 +14,11 @@ do
         echo "$package 未安装。正在安装..."
         sudo apt-get update
         sudo apt-get install -y $package
+        if [ $? -ne 0 ]; then
+            echo "安装 $package 失败。请检查网络连接或手动安装。"
+            exit 1
+        fi
+        echo "$package 安装成功。"
     else
         echo "$package 已经安装。"
     fi

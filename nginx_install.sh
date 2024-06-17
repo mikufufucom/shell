@@ -21,11 +21,19 @@ done
 
 # 检查并设置 PATH 环境变量
 if ! echo $PATH | grep -q "/usr/bin"; then
-    export PATH=$PATH:/usr/bin
+    echo 'export PATH=$PATH:/usr/bin' >> ~/.bashrc
+    source ~/.bashrc
 fi
 
 if ! echo $PATH | grep -q "/usr/local/bin"; then
-    export PATH=$PATH:/usr/local/bin
+    echo 'export PATH=$PATH:/usr/local/bin' >> ~/.bashrc
+    source ~/.bashrc
+fi
+
+# 检查 make 命令是否可用
+if ! command -v make &> /dev/null; then
+    echo "make 命令未找到。请确保 make 已被正确安装并添加到 PATH 环境变量中。"
+    exit 1
 fi
 
 # 下载并解压Nginx

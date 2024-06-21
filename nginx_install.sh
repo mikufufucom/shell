@@ -7,12 +7,14 @@ read -p "请输入Nginx安装目录（例如/usr/local/nginx）： " NGINX_DIR
 # 定义需要的依赖包
 DEPENDENCIES=("gcc" "g++" "libpcre3-dev" "zlib1g-dev" "libssl-dev" "make" "wget")
 
+# 更新软件包列表
+sudo apt-get update
+
 # 检查依赖并安装缺失的依赖
 for package in "${DEPENDENCIES[@]}"
 do
-    if ! dpkg -l | grep -q $package; then
+    if ! dpkg -l | grep -qw $package; then
         echo "$package 未安装。正在安装..."
-        sudo apt-get update
         sudo apt-get install -y $package
         if [ $? -ne 0 ]; then
             echo "安装 $package 失败。请检查网络连接或手动安装。"
@@ -42,7 +44,11 @@ fi
 # 检查 make 命令是否可用
 if ! command -v make &> /dev/null; then
     echo "make 命令未找到。请确保 make 已被正确安装并添加到 PATH 环境变量中。"
-    exit 1
+    sudo apt-get install -y make
+    if [ $? -ne 0 ]; then
+        echo "安装 make 失败。请检查网络连接或手动安装。"
+        exit 1
+    fi
 fi
 
 # 下载并解压Nginx
@@ -52,10 +58,15 @@ if [ -d "$NGINX_DIR" ]; then
 fi
 
 echo "下载Nginx..."
-wget http://nginx.org/download/nginx-$NGINX_VERSION.tar.gz
-if [ $? -ne 0 ]; then
-    echo "下载Nginx失败，请检查版本号和网络连接。"
-    exit 1
+if [ -f "nginx-$NGINX_VERSION.tar.gz" ]; then
+    echo "Nginx文件已存在。跳过下载步骤..."
+else
+    echo "下载Nginx..."
+    wget http://nginx.org/download/nginx-$NGINX_VERSION.tar.gz
+    if [ $? -ne 0 ]; then
+        echo "下载Nginx失败，请检查版本号和网络连接。"
+        exit 1
+    fi
 fi
 
 tar -zxvf nginx-$NGINX_VERSION.tar.gz

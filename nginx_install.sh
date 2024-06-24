@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # 获取Nginx版本和安装目录
-read -p "请输入要安装的Nginx版本（例如1.20.1）： " NGINX_VERSION
+read -p "请输入要安装的Nginx版本（例如1.22.1）： " NGINX_VERSION
 read -p "请输入Nginx安装目录（例如/usr/local/nginx）： " NGINX_DIR
 
 # 定义需要的依赖包
@@ -49,6 +49,7 @@ if ! command -v make &> /dev/null; then
         echo "安装 make 失败。请检查网络连接或手动安装。"
         exit 1
     fi
+    echo "make 命令已添加到 PATH 环境变量中。"
 fi
 
 # 下载并解压Nginx

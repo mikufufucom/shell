@@ -1,0 +1,11 @@
+version: "3.8"
+services:
+  java-app:
+    container_name: ${APP_NAME}
+    image: ${IMAGE_TAG}
+    network_mode: ${NETWORK_NAME}
+    ports:
+      - "${APP_PORT}:8080"
+    restart: always
+    volumes:
+      - ${LOG_PATH}:/usr/local/logs

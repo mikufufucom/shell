@@ -28,8 +28,6 @@ cd shell/
 # 执行相应脚本
 ./script-name.sh
 ```
-
-
 ### Docker 镜像构建
 ```bash
 # 进入 docker 目录
@@ -37,8 +35,6 @@ cd docker/service-name/
 # 构建镜像
 docker build -t image-name .
 ```
-
-
 ### Docker Compose 部署
 ```bash
 # 进入 docker-compose 目录

@@ -45,24 +45,8 @@ RUN chmod +x /tmp/init.sh
 EXPOSE 80 8080
 
 # 创建启动脚本并添加服务状态确认逻辑
-RUN echo '#!/bin/bash\n\
-set -e\n\
-echo "Starting MySQL..."\n\
-service mysql start\n\
-while ! mysqladmin ping --silent; do sleep 1; done\n\
-echo "MySQL started."\n\
-\n\
-echo "Starting Redis..."\n\
-service redis-server start\n\
-while ! redis-cli ping &>/dev/null; do sleep 1; done\n\
-echo "Redis started."\n\
-\n\
-echo "Starting Nginx..."\n\
-service nginx start\n\
-while ! pgrep nginx > /dev/null; do sleep 1; done\n\
-echo "Nginx started."\n\
-\n\
-exec tail -f /dev/null' > /start.sh && chmod +x /start.sh
+COPY start.sh /start.sh
+RUN chmod +x /start.sh
 
 # 设置Java相关环境变量
 ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64

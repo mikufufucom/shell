@@ -1,14 +1,15 @@
 # 使用官方Ubuntu LTS镜像作为基础
 FROM ubuntu:22.04
 
-# 设置环境变量，避免交互式安装及时区设定
-ENV DEBIAN_FRONTEND=noninteractive \
-    TZ=UTC
+# 设置环境变量
+ENV TZ=Asia/Shanghai
 
 # 设置工作目录为/app
 WORKDIR /app
 
 # 替换默认源为阿里云镜像，并一次性安装所有必需系统工具
+# 同时添加 MySQL APT Repository 并安装 MySQL Server
+# 清理缓存减小镜像体积
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     apt-get update && \
     apt-get install -y \
@@ -58,4 +59,3 @@ HEALTHCHECK --interval=60s --timeout=10s --start-period=10s --retries=3 \
 
 # 设置容器启动命令
 CMD ["/bin/bash", "/start.sh"]
-

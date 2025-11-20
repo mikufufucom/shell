@@ -2,7 +2,7 @@
 FROM ubuntu:22.04
 
 # 避免在安装过程中交互式提示
-ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=Asia/Shanghai
 
 # 设置工作目录
 WORKDIR /opt/app
@@ -107,7 +107,7 @@ ENV MYSQL_HOME=/opt/app/mysql
 # 复制应用程序文件和脚本
 # -----------------------------
 # 复制 Spring Boot Jar 包
-COPY your-springboot-app.jar /opt/app/app.jar
+COPY ./*.jar /opt/app/app.jar
 
 # 复制 SQL 脚本 (可选)
 COPY ./sql/ /opt/app/sql/

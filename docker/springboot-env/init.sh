@@ -2,22 +2,53 @@
 
 set -e # 遇到错误立即退出
 
+# ============ 参数解析与默认值设置 ============
+MYSQL_ROOT_PASS="mysql123456"
+REDIS_PASS="redis123456"
+
+# 解析命令行参数
+while [[ $# -gt 0 ]]; do
+  case $1 in
+    --mysql-pass)
+      MYSQL_ROOT_PASS="$2"
+      shift 2
+      ;;
+    --redis-pass)
+      REDIS_PASS="$2"
+      shift 2
+      ;;
+    -h|--help)
+      echo "Usage: $0 [--mysql-pass PASSWORD] [--redis-pass PASSWORD]"
+      echo "  --mysql-pass   MySQL root password (default: mysql123456)"
+      echo "  --redis-pass   Redis requirepass password (default: redis123456)"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1"
+      echo "Use --help for usage."
+      exit 1
+      ;;
+  esac
+done
+
 echo "Starting initialization script..."
 
 # --- 1. 启动 MySQL ---
 echo "Initializing MySQL..."
-# 创建必要的目录
 mkdir -p /opt/app/mysql/data
 mkdir -p /opt/app/mysql/run
 
-# 初始化 MySQL 数据目录
+# 初始化数据目录
 mysqld --initialize-insecure --datadir=/opt/app/mysql/data --basedir=/usr --user=mysql
 
-# 启动 MySQL 服务器进程 (后台运行)
-/usr/sbin/mysqld --defaults-file=/etc/mysql/my.cnf --datadir=/opt/app/mysql/data --socket=/opt/app/mysql/run/mysqld.sock --pid-file=/opt/app/mysql/run/mysqld.pid &
+# 启动 MySQL 进程
+/usr/sbin/mysqld --defaults-file=/etc/mysql/my.cnf \
+  --datadir=/opt/app/mysql/data \
+  --socket=/opt/app/mysql/run/mysqld.sock \
+  --pid-file=/opt/app/mysql/run/mysqld.pid &
 MYSQL_PID=$!
 
-# 等待 MySQL 启动
+# 等待启动完成
 echo "Waiting for MySQL to start..."
 while ! mysqladmin ping --socket=/opt/app/mysql/run/mysqld.sock --silent; do
     sleep 1
@@ -26,12 +57,20 @@ echo "MySQL started."
 
 # --- 2. 配置 MySQL ---
 echo "Configuring MySQL user and database..."
-# 设置 root 用户密码 (示例密码: mysecretpassword)
-mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'mysecretpassword';"
-# 创建应用数据库 (示例数据库名: myappdb)
-mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p'mysecretpassword' -e "CREATE DATABASE IF NOT EXISTS myappdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
-# 创建应用用户 (示例用户名: appuser, 密码: apppassword) 并授权
-mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p'mysecretpassword' -e "CREATE USER IF NOT EXISTS 'appuser'@'localhost' IDENTIFIED BY 'apppassword'; GRANT ALL PRIVILEGES ON myappdb.* TO 'appuser'@'localhost'; FLUSH PRIVILEGES;"
+
+# 设置 root 密码
+mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -e \
+  "ALTER USER 'root'@'localhost' IDENTIFIED BY '${MYSQL_ROOT_PASS}';"
+
+# 创建数据库
+mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
+  "CREATE DATABASE IF NOT EXISTS myappdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# 创建应用用户并授权
+mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
+  "CREATE USER IF NOT EXISTS 'appuser'@'localhost' IDENTIFIED BY 'apppassword'; \
+   GRANT ALL PRIVILEGES ON myappdb.* TO 'appuser'@'localhost'; \
+   FLUSH PRIVILEGES;"
 
 # --- 3. 执行 SQL 脚本 ---
 echo "Executing SQL scripts if any..."
@@ -40,15 +79,14 @@ if [ -d "$SQL_DIR" ]; then
     for sql_file in "$SQL_DIR"/*.sql; do
         if [ -f "$sql_file" ]; then
             echo "Running $sql_file"
-            mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p'mysecretpassword' myappdb < "$sql_file"
-        else
-             echo "No .sql files found in $SQL_DIR, skipping."
+            mysql --socket=/opt/app/mysql/run/mysqld.sock \
+                  -u root -p"${MYSQL_ROOT_PASS}" \
+                  myappdb < "$sql_file"
         fi
     done
 else
-     echo "SQL directory $SQL_DIR not found, skipping."
+    echo "SQL directory $SQL_DIR not found, skipping."
 fi
-
 
 # --- 4. 配置 Redis ---
 echo "Setting up Redis..."
@@ -56,7 +94,7 @@ mkdir -p /opt/app/redis/conf
 mkdir -p /opt/app/redis/data
 REDIS_CONF_FILE="/opt/app/redis/conf/redis.conf"
 
-# 创建基本的 Redis 配置文件
+# 写入 Redis 配置（密码变量注入）
 cat > "$REDIS_CONF_FILE" <<EOL
 daemonize no
 port 6379
@@ -106,8 +144,8 @@ client-output-buffer-limit slave 256mb 64mb 60
 client-output-buffer-limit pubsub 32mb 8mb 60
 hz 10
 aof-rewrite-incremental-fsync yes
-# 设置密码 (示例密码: redispass)
-requirepass redispass
+# 设置密码
+requirepass ${REDIS_PASS}
 EOL
 
 # --- 5. 配置 Nginx ---
@@ -186,11 +224,9 @@ openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
 
 # --- 7. 清理 ---
 echo "Cleaning up temporary files and caches..."
-# 清理系统包管理器缓存
-apt-get clean
-rm -rf /var/lib/apt/lists/*
+apt-get clean && rm -rf /var/lib/apt/lists/*
 # 删除之前解压的 deb 包和源码包 (如果 init.sh 运行时还存在的话)
 rm -rf /tmp/mysql* /tmp/redis* /tmp/nginx* /tmp/openjdk*
 # 如果你有其他特定的临时文件或安装包要删除，可以在这里添加
 
-echo "Initialization complete. "
+echo "Initialization complete."

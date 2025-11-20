@@ -41,7 +41,7 @@ while [[ $# -gt 0 ]]; do
       echo "Usage: $0 [OPTIONS]"
       echo "Options:"
       echo "  --mysql-root-pass PASSWD   MySQL root password (default: mysql123456)"
-      echo "  --mysql-db-name DBNAME     MySQL application database name (default: app_db)"
+      echo "  --db-name DBNAME           MySQL application database name (default: app_db)"
       echo "  --mysql-app-user USERNAME  MySQL application username (default: user)"
       echo "  --mysql-app-pass PASSWD    MySQL application user password (default: app123456)"
       echo "  --redis-pass PASSWD        Redis requirepass password (default: redis123456)"
@@ -64,21 +64,34 @@ echo "Initializing MySQL..."
 mkdir -p /opt/app/mysql/data
 mkdir -p /opt/app/mysql/run
 
-# 初始化数据目录
-mysqld --initialize-insecure --datadir=/opt/app/mysql/data --basedir=/usr --user=mysql
+# 初始化数据目录（仅第一次）
+if [ ! -d "/opt/app/mysql/data/mysql" ]; then
+  echo "Initializing MySQL data directory..."
+  mysqld --initialize-insecure \
+    --datadir=/opt/app/mysql/data \
+    --basedir=/usr \
+    --user=mysql
+else
+  echo "MySQL data directory already initialized, skipping."
+fi
 
-# 启动 MySQL 进程
+# 启动 MySQL 实例
+echo "Starting MySQL server..."
 /usr/sbin/mysqld --defaults-file=/etc/mysql/my.cnf \
   --datadir=/opt/app/mysql/data \
   --socket=/opt/app/mysql/run/mysqld.sock \
-  --pid-file=/opt/app/mysql/run/mysqld.pid &
+  --pid-file=/opt/app/mysql/run/mysqld.pid \
+  --tmpdir=/tmp \
+  --innodb-temp-data-file-path=ibtmp1:12M:autoextend:max:500M \
+  &
 MYSQL_PID=$!
 
 # 等待启动完成
 echo "Waiting for MySQL to start..."
-while ! mysqladmin ping --socket=/opt/app/mysql/run/mysqld.sock --silent; do
-    sleep 1
-done
+timeout 30 sh -c 'until mysqladmin ping --socket=/opt/app/mysql/run/mysqld.sock --silent; do sleep 1; done' || {
+  echo "MySQL failed to start within 30 seconds."
+  exit 1
+}
 echo "MySQL started."
 
 # --- 2. 配置 MySQL ---
@@ -113,6 +126,48 @@ if [ -d "$SQL_DIR" ]; then
 else
     echo "SQL directory $SQL_DIR not found, skipping."
 fi
+
+
+# === 新增：清理和安全关闭 MySQL 函数 ===
+cleanup_and_shutdown_mysql() {
+  echo "Shutting down MySQL gracefully..."
+
+  # 使用 mysqladmin 关闭（推荐方式）
+  if mysqladmin --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" shutdown; then
+    echo "MySQL shutdown command sent successfully."
+  else
+    echo "Failed to send shutdown command, killing process $MYSQL_PID..."
+    kill -9 "$MYSQL_PID" || true
+  fi
+
+  # 等待进程结束
+  for i in {1..30}; do
+    if ! ps -p "$MYSQL_PID" > /dev/null 2>&1; then
+      echo "MySQL process stopped."
+      break
+    fi
+    sleep 1
+  done
+
+  if ps -p "$MYSQL_PID" > /dev/null 2>&1; then
+    echo "Warning: MySQL process $MYSQL_PID did not stop after 30 seconds."
+    kill -9 "$MYSQL_PID" || true
+  fi
+
+  # === 可选：清理 MySQL 运行时生成的临时文件 ===
+  echo "Cleaning up temporary MySQL files..."
+  find /opt/app/mysql/data -name "ib_logfile*" -delete 2>/dev/null || true
+  find /opt/app/mysql/data -name "aria_log.*" -delete 2>/dev/null || true
+  rm -rf /opt/app/mysql/data/mysql/innodb_temp/* 2>/dev/null || true
+  rm -f /opt/app/mysql/run/mysqld.pid /opt/app/mysql/run/mysqld.sock 2>/dev/null || true
+
+  # 清理系统 tmp
+  rm -rf /tmp/ib* /tmp/mysql* 2>/dev/null || true
+}
+
+# 调用关闭函数
+cleanup_and_shutdown_mysql
+
 
 # --- 4. 配置 Redis ---
 echo "Setting up Redis..."
@@ -252,11 +307,17 @@ else
     echo "Skipping self-signed certificate generation (--generate-cert not set)."
 fi
 
-# --- 7. 清理 ---
-echo "Cleaning up temporary files and caches..."
-apt-get clean && rm -rf /var/lib/apt/lists/*
-# 删除之前解压的 deb 包和源码包 (如果 init.sh 运行时还存在的话)
-rm -rf /tmp/mysql* /tmp/redis* /tmp/nginx* /tmp/openjdk*
-# 如果你有其他特定的临时文件或安装包要删除，可以在这里添加
 
-echo "Initialization complete."
+# --- 7. 最终清理（适用于 Docker 构建阶段）---
+echo "Final cleanup: removing caches and temp files..."
+
+# APT 缓存清理
+apt-get clean && rm -rf /var/lib/apt/lists/*
+
+# 删除安装包缓存
+rm -rf /tmp/mysql* /tmp/redis* /tmp/nginx* /tmp/openjdk* /tmp/*.deb /tmp/*.tar*
+
+# 删除临时 socket、日志等（双重保险）
+rm -f /tmp/mysql.sock* /tmp/aria_* /opt/app/mysql/run/* 2>/dev/null || true
+
+echo "Initialization complete. All services cleaned up."

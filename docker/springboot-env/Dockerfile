@@ -2,7 +2,8 @@
 FROM ubuntu:22.04
 
 # 避免在安装过程中交互式提示
-ENV TZ=Asia/Shanghai
+ENV TZ=Asia/Shanghai  \
+    DEBIAN_FRONTEND=noninteractive
 
 # 设置工作目录
 WORKDIR /opt/app
@@ -14,15 +15,19 @@ COPY ./nginx/nginx-1.29.2.tar.gz /tmp/nginx-source.tar.gz
 COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.tar.gz
 
 # 安装编译依赖项 (用于从源码编译 Nginx)
-RUN apt-get update && \
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
+    sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
+    apt-get update && \
     apt-get install -y --no-install-recommends \
         build-essential \
         libpcre3-dev \
         zlib1g-dev \
         make \
         wget \
+        pkg-config \
         ca-certificates \
-        openssl && \
+        openssl \
+        libssl-dev && \
     rm -rf /var/lib/apt/lists/*
 
 # -----------------------------

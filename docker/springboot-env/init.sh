@@ -4,7 +4,7 @@ set -e # 遇到错误立即退出
 
 # ============ 参数解析与默认值设置 ============
 MYSQL_ROOT_PASS="mysql123456"
-MYSQL_DB_NAME="myappdb"
+DB_NAME="myappdb"
 MYSQL_APP_USER="appuser"
 MYSQL_APP_PASS="app123456"
 REDIS_PASS="redis123456"
@@ -17,8 +17,8 @@ while [[ $# -gt 0 ]]; do
       MYSQL_ROOT_PASS="$2"
       shift 2
       ;;
-    --mysql-db-name)
-      MYSQL_DB_NAME="$2"
+    --db-name)
+      DB_NAME="$2"
       shift 2
       ;;
     --mysql-app-user)
@@ -90,12 +90,12 @@ mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -e \
 
 # 创建数据库
 mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
-  "CREATE DATABASE IF NOT EXISTS \`${MYSQL_DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  "CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 # 创建应用用户并授权
 mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
   "CREATE USER IF NOT EXISTS '${MYSQL_APP_USER}'@'localhost' IDENTIFIED BY '${MYSQL_APP_PASS}'; \
-   GRANT ALL PRIVILEGES ON \`${MYSQL_DB_NAME}\`.* TO '${MYSQL_APP_USER}'@'localhost'; \
+   GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${MYSQL_APP_USER}'@'localhost'; \
    FLUSH PRIVILEGES;"
 
 # --- 3. 执行 SQL 脚本 ---
@@ -107,7 +107,7 @@ if [ -d "$SQL_DIR" ]; then
             echo "Running $sql_file"
             mysql --socket=/opt/app/mysql/run/mysqld.sock \
                   -u root -p"${MYSQL_ROOT_PASS}" \
-                  "${MYSQL_DB_NAME}" < "$sql_file"
+                  "${DB_NAME}" < "$sql_file"
         fi
     done
 else

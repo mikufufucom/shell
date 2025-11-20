@@ -115,7 +115,9 @@ COPY ./sql/ /opt/app/sql/
 # 复制并使脚本可执行
 COPY init.sh /opt/app/init.sh
 COPY start.sh /opt/app/start.sh
-RUN chmod +x /opt/app/init.sh /opt/app/start.sh
+RUN chmod +x /opt/app/init.sh /opt/app/start.sh && \
+    ./init.sh
+
 
 # -----------------------------
 # 声明端口
@@ -125,5 +127,5 @@ EXPOSE 80 443 3306 6379
 # -----------------------------
 # 容器启动命令
 # -----------------------------
-# 默认运行初始化脚本，然后运行启动脚本
-CMD ["/opt/app/init.sh"]
+# 运行启动脚本
+CMD ["/opt/app/start.sh"]

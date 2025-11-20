@@ -193,6 +193,4 @@ rm -rf /var/lib/apt/lists/*
 rm -rf /tmp/mysql* /tmp/redis* /tmp/nginx* /tmp/openjdk*
 # 如果你有其他特定的临时文件或安装包要删除，可以在这里添加
 
-echo "Initialization complete. Starting services with start.sh..."
-# 启动所有服务
-exec /opt/app/start.sh
+echo "Initialization complete. "

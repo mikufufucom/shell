@@ -4,8 +4,8 @@ set -e # 遇到错误立即退出
 
 # ============ 参数解析与默认值设置 ============
 MYSQL_ROOT_PASS="mysql123456"
-DB_NAME="myappdb"
-MYSQL_APP_USER="appuser"
+DB_NAME="app_db"
+MYSQL_APP_USER="user"
 MYSQL_APP_PASS="app123456"
 REDIS_PASS="redis123456"
 GENERATE_CERT=false
@@ -41,8 +41,8 @@ while [[ $# -gt 0 ]]; do
       echo "Usage: $0 [OPTIONS]"
       echo "Options:"
       echo "  --mysql-root-pass PASSWD   MySQL root password (default: mysql123456)"
-      echo "  --mysql-db-name DBNAME     MySQL application database name (default: myappdb)"
-      echo "  --mysql-app-user USERNAME  MySQL application username (default: appuser)"
+      echo "  --mysql-db-name DBNAME     MySQL application database name (default: app_db)"
+      echo "  --mysql-app-user USERNAME  MySQL application username (default: user)"
       echo "  --mysql-app-pass PASSWD    MySQL application user password (default: app123456)"
       echo "  --redis-pass PASSWD        Redis requirepass password (default: redis123456)"
       echo "  --generate-cert            Generate self-signed SSL certificate for Nginx (default: false)"

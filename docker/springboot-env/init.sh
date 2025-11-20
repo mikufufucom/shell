@@ -4,23 +4,49 @@ set -e # 遇到错误立即退出
 
 # ============ 参数解析与默认值设置 ============
 MYSQL_ROOT_PASS="mysql123456"
+MYSQL_DB_NAME="myappdb"
+MYSQL_APP_USER="appuser"
+MYSQL_APP_PASS="app123456"
 REDIS_PASS="redis123456"
+GENERATE_CERT=false
 
 # 解析命令行参数
 while [[ $# -gt 0 ]]; do
   case $1 in
-    --mysql-pass)
+    --mysql-root-pass)
       MYSQL_ROOT_PASS="$2"
+      shift 2
+      ;;
+    --mysql-db-name)
+      MYSQL_DB_NAME="$2"
+      shift 2
+      ;;
+    --mysql-app-user)
+      MYSQL_APP_USER="$2"
+      shift 2
+      ;;
+    --mysql-app-pass)
+      MYSQL_APP_PASS="$2"
       shift 2
       ;;
     --redis-pass)
       REDIS_PASS="$2"
       shift 2
       ;;
+    --generate-cert)
+      GENERATE_CERT=true
+      shift 1
+      ;;
     -h|--help)
-      echo "Usage: $0 [--mysql-pass PASSWORD] [--redis-pass PASSWORD]"
-      echo "  --mysql-pass   MySQL root password (default: mysql123456)"
-      echo "  --redis-pass   Redis requirepass password (default: redis123456)"
+      echo "Usage: $0 [OPTIONS]"
+      echo "Options:"
+      echo "  --mysql-root-pass PASSWD   MySQL root password (default: mysql123456)"
+      echo "  --mysql-db-name DBNAME     MySQL application database name (default: myappdb)"
+      echo "  --mysql-app-user USERNAME  MySQL application username (default: appuser)"
+      echo "  --mysql-app-pass PASSWD    MySQL application user password (default: app123456)"
+      echo "  --redis-pass PASSWD        Redis requirepass password (default: redis123456)"
+      echo "  --generate-cert            Generate self-signed SSL certificate for Nginx (default: false)"
+      echo "  -h, --help                 Show this help message"
       exit 0
       ;;
     *)
@@ -64,12 +90,12 @@ mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -e \
 
 # 创建数据库
 mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
-  "CREATE DATABASE IF NOT EXISTS myappdb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+  "CREATE DATABASE IF NOT EXISTS \`${MYSQL_DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 # 创建应用用户并授权
 mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
-  "CREATE USER IF NOT EXISTS 'appuser'@'localhost' IDENTIFIED BY 'apppassword'; \
-   GRANT ALL PRIVILEGES ON myappdb.* TO 'appuser'@'localhost'; \
+  "CREATE USER IF NOT EXISTS '${MYSQL_APP_USER}'@'localhost' IDENTIFIED BY '${MYSQL_APP_PASS}'; \
+   GRANT ALL PRIVILEGES ON \`${MYSQL_DB_NAME}\`.* TO '${MYSQL_APP_USER}'@'localhost'; \
    FLUSH PRIVILEGES;"
 
 # --- 3. 执行 SQL 脚本 ---
@@ -81,7 +107,7 @@ if [ -d "$SQL_DIR" ]; then
             echo "Running $sql_file"
             mysql --socket=/opt/app/mysql/run/mysqld.sock \
                   -u root -p"${MYSQL_ROOT_PASS}" \
-                  myappdb < "$sql_file"
+                  "${MYSQL_DB_NAME}" < "$sql_file"
         fi
     done
 else
@@ -214,13 +240,17 @@ http {
 }
 EOL
 
-# --- 6. 生成自签名 SSL 证书 (仅用于测试) ---
-echo "Generating self-signed SSL certificate for Nginx..."
-mkdir -p /opt/app/nginx/conf
-openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-    -keyout /opt/app/nginx/conf/server.key \
-    -out /opt/app/nginx/conf/server.crt \
-    -subj "/C=US/ST=State/L=City/O=Organization/CN=localhost"
+# --- 6. 生成自签名 SSL 证书 (根据参数决定) ---
+if [ "$GENERATE_CERT" = true ]; then
+    echo "Generating self-signed SSL certificate for Nginx..."
+    mkdir -p /opt/app/nginx/conf
+    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+        -keyout /opt/app/nginx/conf/server.key \
+        -out /opt/app/nginx/conf/server.crt \
+        -subj "/C=US/ST=State/L=City/O=Organization/CN=localhost"
+else
+    echo "Skipping self-signed certificate generation (--generate-cert not set)."
+fi
 
 # --- 7. 清理 ---
 echo "Cleaning up temporary files and caches..."

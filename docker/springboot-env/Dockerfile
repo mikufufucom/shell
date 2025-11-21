@@ -17,6 +17,7 @@ COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.t
 # 安装编译依赖项 (用于从源码编译 Nginx)
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
+    set -eux; \
     apt-get update && \
     apt-get install -y --no-install-recommends \
         build-essential \

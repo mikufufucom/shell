@@ -44,7 +44,6 @@ RUN cd /tmp && \
     # 设置 root 密码为空，允许无密码登录（后续 init.sh 中会设置）
     echo "mysql-community-server mysql-community-server/root-pass password ''" | debconf-set-selections && \
     echo "mysql-community-server mysql-community-server/re-root-pass password ''" | debconf-set-selections && \
-    apt-get install -y mysql-server && \
     # 清理安装包和缓存
     rm -rf /tmp/mysql* && \
     rm -rf /var/lib/apt/lists/*

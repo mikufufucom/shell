@@ -106,8 +106,10 @@ RUN cd /tmp && \
 # 配置环境变量
 # -----------------------------
 ENV JAVA_HOME=/opt/app/jre
-ENV PATH=$JAVA_HOME/bin:$PATH
 ENV MYSQL_HOME=/opt/app/mysql
+ENV REDIS_HOME=/opt/app/redis
+ENV NGINX_HOME=/opt/app/nginx
+ENV PATH=$JAVA_HOME/bin:$MYSQL_HOME/bin:$REDIS_HOME/bin:$NGINX_HOME/sbin:$PATH
 
 # -----------------------------
 # 复制应用程序文件和脚本

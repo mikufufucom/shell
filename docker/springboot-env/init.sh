@@ -67,6 +67,9 @@ mkdir -p /opt/app/mysql/run
 # 初始化数据目录（仅第一次）
 if [ ! -d "/opt/app/mysql/data/mysql" ]; then
   echo "Initializing MySQL data directory..."
+  # 确保目录权限正确（新增！）
+  chown -R mysql:mysql /opt/app/mysql/data
+  chown -R mysql:mysql /opt/app/mysql/run
   mysqld --initialize-insecure \
     --datadir=/opt/app/mysql/data \
     --basedir=/usr \
@@ -82,6 +85,7 @@ echo "Starting MySQL server..."
   --socket=/opt/app/mysql/run/mysqld.sock \
   --pid-file=/opt/app/mysql/run/mysqld.pid \
   --tmpdir=/tmp \
+  --user=mysql \
   --innodb-temp-data-file-path=ibtmp1:12M:autoextend:max:500M \
   &
 MYSQL_PID=$!

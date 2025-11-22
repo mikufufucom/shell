@@ -323,5 +323,8 @@ rm -rf /tmp/mysql* /tmp/redis* /tmp/nginx* /tmp/openjdk* /tmp/*.deb /tmp/*.tar*
 
 # 删除临时 socket、日志等（双重保险）
 rm -f /tmp/mysql.sock* /tmp/aria_* /opt/app/mysql/run/* 2>/dev/null || true
+# 清理 InnoDB 重做日志
+rm -rf /opt/app/mysql/data/#innodb_redo/*
+rm -rf /opt/app/mysql/data/#innodb_temp/*
 
 echo "Initialization complete. All services cleaned up."

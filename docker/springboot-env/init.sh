@@ -312,8 +312,8 @@ if [ "$GENERATE_CERT" = true ]; then
     echo "Generating self-signed SSL certificate for Nginx..."
     mkdir -p /opt/app/certs
     openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-        -keyout /opt/app/certs/conf/server.key \
-        -out /opt/app/certs/conf/server.crt \
+        -keyout /opt/app/certs/server.key \
+        -out /opt/app/certs/server.crt \
         -subj "/C=US/ST=State/L=City/O=Organization/CN=localhost"
 else
     echo "Skipping self-signed certificate generation (--generate-cert not set)."

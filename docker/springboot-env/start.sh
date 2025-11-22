@@ -86,18 +86,27 @@ start_generic_process() {
     echo "Logging to: $log_file"
     #当 command 变量包含带有空格的参数时，使用双引号会将整个命令字符串当作单一命令执行
     #例如：如果 command="java -jar app.jar --param value"，会被当作文件名而非命令执行
-    nohup $command >> "$log_file" 2>&1 &
+    # 使用 eval（需确保 command 内容安全）
+    eval "nohup $command >> $log_file 2>&1 &"
     local new_pid=$!
     echo $new_pid > "$pid_file"
     # 简单等待一下，让程序有机会写入可能的内部 PID 文件或绑定端口
-    sleep 1
-    if kill -0 "$new_pid" 2>/dev/null; then
-        echo "$name started with PID $new_pid."
-    else
-        echo "Failed to start $name. Check logs at $log_file."
-        rm -f "$pid_file" # 清理失败的 PID 文件
-        return 1
-    fi
+    # 增加等待时间和重试机制
+    local max_wait=10
+    local count=0
+    while [[ $count -lt $max_wait ]]; do
+        if kill -0 "$new_pid" 2>/dev/null; then
+            echo "$name started with PID $new_pid."
+            return 0
+        fi
+        sleep 1
+        ((count++))
+    done
+
+    echo "Failed to start $name. Check logs at $log_file."
+    rm -f "$pid_file" # 清理失败的 PID 文件
+    return 1
+
 }
 
 

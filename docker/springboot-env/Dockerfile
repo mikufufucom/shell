@@ -139,6 +139,6 @@ EXPOSE 80 443 3306 6379
 # 容器启动命令
 # -----------------------------
 # 运行启动脚本
-CMD /opt/app/start.sh && top -b
-#CMD ["/opt/app/start.sh"]
+#CMD /opt/app/start.sh && top -b
+CMD ["/opt/app/start.sh"]
 #ENTRYPOINT ["top", "-b"]

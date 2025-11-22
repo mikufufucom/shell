@@ -224,6 +224,8 @@ all_start() {
     start_java  || { echo "Failed to start Java Application. Aborting."; return 1; }
     start_nginx || { echo "Failed to start Nginx. Aborting."; return 1; }
     echo "=== All services started ==="
+    # 保持容器运行
+    exec tail -f /dev/null
 }
 
 all_stop() {

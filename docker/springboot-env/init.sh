@@ -266,8 +266,8 @@ http {
         listen       443 ssl;
         server_name  localhost;
 
-        ssl_certificate      /opt/app/nginx/conf/server.crt; # 自签名证书路径
-        ssl_certificate_key  /opt/app/nginx/conf/server.key; # 私钥路径
+        ssl_certificate      /opt/app/certs/server.crt; # 自签名证书路径
+        ssl_certificate_key  /opt/app/certs/server.key; # 私钥路径
 
         ssl_session_cache    shared:SSL:1m;
         ssl_session_timeout  5m;
@@ -299,13 +299,21 @@ http {
 }
 EOL
 
+# 在现有 GENERATE_CERT=false 之后添加证书检查逻辑
+if [ ! -f "/opt/app/certs/server.crt" ] || [ ! -f "/opt/app/certs/server.key" ]; then
+    echo "No existing certificates found in /opt/app/certs, will generate new ones."
+    GENERATE_CERT=true
+else
+    echo "Existing certificates found in /opt/app/certs, skipping generation."
+fi
+
 # --- 6. 生成自签名 SSL 证书 (根据参数决定) ---
 if [ "$GENERATE_CERT" = true ]; then
     echo "Generating self-signed SSL certificate for Nginx..."
-    mkdir -p /opt/app/nginx/conf
+    mkdir -p /opt/app/certs
     openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-        -keyout /opt/app/nginx/conf/server.key \
-        -out /opt/app/nginx/conf/server.crt \
+        -keyout /opt/app/certs/conf/server.key \
+        -out /opt/app/certs/conf/server.crt \
         -subj "/C=US/ST=State/L=City/O=Organization/CN=localhost"
 else
     echo "Skipping self-signed certificate generation (--generate-cert not set)."

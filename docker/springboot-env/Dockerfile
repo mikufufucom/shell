@@ -14,6 +14,10 @@ COPY ./redis/redis-7.4.7.tar.gz /tmp/redis-source.tar.gz
 COPY ./nginx/nginx-1.29.2.tar.gz /tmp/nginx-source.tar.gz
 COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.tar.gz
 
+# 复制证书到容器内
+COPY ./certs/ /opt/app/certs
+COPY ./html/ /opt/app/html
+
 # 安装编译依赖项 (用于从源码编译 Nginx)
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
@@ -87,9 +91,8 @@ RUN cd /tmp && \
     make install && \
     # 清理源码和安装包
     rm -rf /tmp/nginx* && \
-    # 创建 Nginx 日志目录和默认 html 目录
-    mkdir -p /opt/app/nginx/logs && \
-    mkdir -p /opt/app/html
+    # 创建 Nginx 日志目录
+    mkdir -p /opt/app/nginx/logs
 
 # -----------------------------
 # 安装 JRE
@@ -123,7 +126,8 @@ COPY ./sql/ /opt/app/sql/
 COPY init.sh /opt/app/init.sh
 COPY start.sh /opt/app/start.sh
 RUN chmod +x /opt/app/init.sh /opt/app/start.sh && \
-    ./init.sh
+    ./init.sh && \
+    rm -rf /opt/app/init.sh
 
 
 # -----------------------------
@@ -136,3 +140,5 @@ EXPOSE 80 443 3306 6379
 # -----------------------------
 # 运行启动脚本
 CMD /opt/app/start.sh && top -b
+#CMD ["/opt/app/start.sh"]
+#ENTRYPOINT ["top", "-b"]

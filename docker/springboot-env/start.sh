@@ -82,6 +82,10 @@ start_generic_process() {
     fi
 
     echo "Starting $name..."
+    echo "Executing command: $command"  # 打印完整命令到控制台
+    echo "Logging to: $log_file"
+    #当 command 变量包含带有空格的参数时，使用双引号会将整个命令字符串当作单一命令执行
+    #例如：如果 command="java -jar app.jar --param value"，会被当作文件名而非命令执行
     nohup $command >> "$log_file" 2>&1 &
     local new_pid=$!
     echo $new_pid > "$pid_file"
@@ -121,6 +125,7 @@ start_mysql() {
         --datadir="${WORK_DIR}/mysql/data" \
         --socket="${WORK_DIR}/mysql/run/mysqld.sock" \
         --pid-file="$MYSQL_PID_FILE" \
+        --user=mysql \
         >> "$MYSQL_LOG_FILE" 2>&1 &
 
     # 等待一小段时间让 PID 文件写入并确认进程存活

@@ -77,8 +77,14 @@ RUN tar xzf redis-source.tar.gz && \
 FROM ubuntu:22.04
 
 # 避免交互式提示并设置时区
+# --- 配置环境变量 ---
 ENV TZ=Asia/Shanghai \
-    DEBIAN_FRONTEND=noninteractive
+    DEBIAN_FRONTEND=noninteractive \
+    JAVA_HOME=/opt/app/jre \
+    MYSQL_HOME=/opt/app/mysql \
+    REDIS_HOME=/opt/app/redis \
+    NGINX_HOME=/opt/app/nginx
+ENV PATH=$JAVA_HOME/bin:$MYSQL_HOME/bin:$REDIS_HOME/bin:$NGINX_HOME/sbin:$PATH
 
 # 设置工作目录
 WORKDIR /opt/app
@@ -92,9 +98,18 @@ COPY --from=redis-builder /opt/app/redis /opt/app/redis
 # --- 安装 MySQL (直接使用 deb 包) ---
 # 复制 MySQL deb 包
 COPY ./mysql/mysql-server_8.4.7-1ubuntu22.04_amd64.deb-bundle.tar /tmp/mysql-deb-bundle.tar
+# 复制 JRE 压缩包
+COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.tar.gz
+# --- 复制静态资源和证书 ---
+COPY ./certs/ /opt/app/certs/
+COPY ./html/ /opt/app/html/
+# --- 复制应用文件和脚本 ---
+COPY ./*.jar /opt/app/app.jar
+COPY ./sql/ /opt/app/sql/
+COPY ./bin/ /opt/app/bin/
 
 # -----------------------------
-# 安装 MySQL
+# 安装 MySQL与解压JRE
 # -----------------------------
 # 解压 deb 包并安装
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
@@ -118,43 +133,18 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
     rm -rf /tmp/mysql-deb-bundle.tar /tmp/mysql-debs && \
     rm -rf /var/lib/apt/lists/* && \
     # 创建 MySQL 数据目录
-    mkdir -p /opt/app/mysql/data
-
-# --- 安装 JRE (解压即可) ---
-# 复制 JRE 压缩包
-COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.tar.gz
-
-# 解压 JRE 到 /opt/app/jre
-RUN set -eux; \
-    cd /tmp && \
+    mkdir -p /opt/app/mysql/data && \
+    # 解压 JRE 到 /opt/app/jre
     mkdir -p /opt/app/jre && \
     tar xzf openjdk-jre.tar.gz --strip-components=1 -C /opt/app/jre && \
     # 清理安装包
-    rm -rf /tmp/openjdk-jre.tar.gz
-
-# --- 复制静态资源和证书 ---
-COPY ./certs/ /opt/app/certs/
-COPY ./html/ /opt/app/html/
-
-# --- 配置环境变量 ---
-ENV JAVA_HOME=/opt/app/jre \
-    MYSQL_HOME=/opt/app/mysql \
-    REDIS_HOME=/opt/app/redis \
-    NGINX_HOME=/opt/app/nginx
-ENV PATH=$JAVA_HOME/bin:$MYSQL_HOME/bin:$REDIS_HOME/bin:$NGINX_HOME/sbin:$PATH
-
-# --- 复制应用文件和脚本 ---
-COPY ./*.jar /opt/app/app.jar
-COPY ./sql/ /opt/app/sql/
-COPY init.sh /opt/app/init.sh
-COPY start.sh /opt/app/start.sh
-RUN set -eux; \
-    chmod +x /opt/app/init.sh /opt/app/start.sh && \
-    /opt/app/init.sh && \
-    rm -rf /opt/app/init.sh
+    rm -rf /tmp/openjdk-jre.tar.gz && \
+    chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh && \
+    /opt/app/bin/init.sh && \
+    rm -rf /opt/app/bin/init.sh
 
 # --- 声明端口 ---
 EXPOSE 80 443 3306 6379
 
 # --- 容器启动命令 ---
-CMD ["/opt/app/start.sh"]
+CMD ["/opt/app/bin/start.sh"]

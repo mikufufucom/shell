@@ -30,8 +30,6 @@ RUN tar xzf nginx-source.tar.gz && \
         --prefix=/opt/app/nginx \
         --sbin-path=/opt/app/nginx/sbin/nginx \
         --conf-path=/opt/app/nginx/conf/nginx.conf \
-        --error-log-path=/opt/app/logs/nginx/error.log \
-        --http-log-path=/opt/app/logs/nginx/access.log \
         --pid-path=/opt/app/nginx/nginx.pid \
         --lock-path=/opt/app/nginx/nginx.lock && \
     make -j$(nproc) && \

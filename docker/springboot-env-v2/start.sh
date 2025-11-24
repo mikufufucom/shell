@@ -11,7 +11,7 @@ mkdir -p "${LOG_BASE_DIR}/mysql" "${LOG_BASE_DIR}/nginx" "${LOG_BASE_DIR}/redis"
 
 # PID 文件路径
 MYSQL_PID_FILE="${WORK_DIR}/mysql/run/mysqld.pid"
-REDIS_PID_FILE="${WORK_DIR}/redis.pid"
+REDIS_PID_FILE="${WORK_DIR}/redis/redis.pid"
 NGINX_PID_FILE="${WORK_DIR}/nginx/nginx.pid"
 JAVA_PID_FILE="${WORK_DIR}/java.pid"
 

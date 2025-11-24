@@ -20,9 +20,7 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
         libpcre3-dev \
         zlib1g-dev \
         make \
-        ca-certificates \
-        openssl \
-        libssl-dev && \
+        ca-certificates && \
     rm -rf /var/lib/apt/lists/*
 
 # 解压、编译、安装 Nginx 到临时目录
@@ -32,11 +30,10 @@ RUN tar xzf nginx-source.tar.gz && \
         --prefix=/opt/app/nginx \
         --sbin-path=/opt/app/nginx/sbin/nginx \
         --conf-path=/opt/app/nginx/conf/nginx.conf \
-        --error-log-path=/opt/app/nginx/logs/error.log \
-        --http-log-path=/opt/app/nginx/logs/access.log \
+        --error-log-path=/opt/app/logs/nginx/error.log \
+        --http-log-path=/opt/app/logs/nginx/access.log \
         --pid-path=/opt/app/nginx/nginx.pid \
-        --lock-path=/opt/app/nginx/nginx.lock \
-        --with-http_ssl_module && \
+        --lock-path=/opt/app/nginx/nginx.lock && \
     make -j$(nproc) && \
     make install
 
@@ -100,8 +97,7 @@ COPY --from=redis-builder /opt/app/redis /opt/app/redis
 COPY ./mysql/mysql-server_8.4.7-1ubuntu22.04_amd64.deb-bundle.tar /tmp/mysql-deb-bundle.tar
 # 复制 JRE 压缩包
 COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.tar.gz
-# --- 复制静态资源和证书 ---
-COPY ./certs/ /opt/app/certs/
+# --- 复制静态资源---
 COPY ./html/ /opt/app/html/
 # --- 复制应用文件和脚本 ---
 COPY ./*.jar /opt/app/app.jar
@@ -117,9 +113,6 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
     set -eux; \
     cd /tmp && \
     apt-get update && \
-    apt-get install -y --no-install-recommends \
-        openssl \
-        libssl-dev && \
     mkdir mysql-debs && \
     tar xf mysql-deb-bundle.tar -C mysql-debs && \
     dpkg -i mysql-debs/*.deb || true && \
@@ -140,11 +133,11 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
     # 清理安装包
     rm -rf /tmp/openjdk-jre.tar.gz && \
     chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh && \
-    /opt/app/bin/init.sh && \
+    /opt/app/bin/init.sh --db-name blog && \
     rm -rf /opt/app/bin/init.sh
 
 # --- 声明端口 ---
-EXPOSE 80 443 3306 6379
+EXPOSE 80 3306 6379
 
 # --- 容器启动命令 ---
 CMD ["/opt/app/bin/start.sh"]

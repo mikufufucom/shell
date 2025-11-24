@@ -7,7 +7,6 @@ services:
       - app-network
     ports:
       - "${APP_HTTP_PORT:-80}:80"
-      - "${APP_HTTPS_PORT:-443}:443"
       - "${APP_MYSQL_PORT:-3306}:3306"
       - "${APP_REDIS_PORT:-6379}:6379"
     restart: always

@@ -8,7 +8,6 @@ DB_NAME="app_db"
 MYSQL_APP_USER="user"
 MYSQL_APP_PASS="app123456"
 REDIS_PASS="redis123456"
-GENERATE_CERT=false
 
 # 解析命令行参数
 while [[ $# -gt 0 ]]; do
@@ -33,10 +32,6 @@ while [[ $# -gt 0 ]]; do
       REDIS_PASS="$2"
       shift 2
       ;;
-    --generate-cert)
-      GENERATE_CERT=true
-      shift 1
-      ;;
     -h|--help)
       echo "Usage: $0 [OPTIONS]"
       echo "Options:"
@@ -45,7 +40,6 @@ while [[ $# -gt 0 ]]; do
       echo "  --mysql-app-user USERNAME  MySQL application username (default: user)"
       echo "  --mysql-app-pass PASSWD    MySQL application user password (default: app123456)"
       echo "  --redis-pass PASSWD        Redis requirepass password (default: redis123456)"
-      echo "  --generate-cert            Generate self-signed SSL certificate for Nginx (default: false)"
       echo "  -h, --help                 Show this help message"
       exit 0
       ;;
@@ -255,25 +249,15 @@ http {
                       '\$status \$body_bytes_sent "\$http_referer" '
                       '"\$http_user_agent" "\$http_x_forwarded_for"';
 
-    access_log  /opt/app/nginx/logs/access.log  main;
-    error_log   /opt/app/nginx/logs/error.log;
+    access_log  /opt/app/logs/nginx/access.log  main;
+    error_log   /opt/app/logs/nginx/error.log;
 
     sendfile        on;
     keepalive_timeout  65;
 
-    # HTTPS server block
     server {
-        listen       443 ssl;
-        server_name  localhost;
-
-        ssl_certificate      /opt/app/certs/server.crt; # 自签名证书路径
-        ssl_certificate_key  /opt/app/certs/server.key; # 私钥路径
-
-        ssl_session_cache    shared:SSL:1m;
-        ssl_session_timeout  5m;
-
-        ssl_ciphers  HIGH:!aNULL:!MD5;
-        ssl_prefer_server_ciphers  on;
+        listen 80;
+        server_name localhost;
 
         location / {
             root   /opt/app/html;
@@ -289,35 +273,8 @@ http {
             proxy_set_header X-Forwarded-Proto \$scheme;
         }
     }
-
-    # HTTP server block - redirects to HTTPS
-    server {
-        listen 80;
-        server_name localhost;
-        return 301 https://\$server_name\$request_uri;
-    }
 }
 EOL
-
-# 在现有 GENERATE_CERT=false 之后添加证书检查逻辑
-if [ ! -f "/opt/app/certs/server.crt" ] || [ ! -f "/opt/app/certs/server.key" ]; then
-    echo "No existing certificates found in /opt/app/certs, will generate new ones."
-    GENERATE_CERT=true
-else
-    echo "Existing certificates found in /opt/app/certs, skipping generation."
-fi
-
-# --- 6. 生成自签名 SSL 证书 (根据参数决定) ---
-if [ "$GENERATE_CERT" = true ]; then
-    echo "Generating self-signed SSL certificate for Nginx..."
-    mkdir -p /opt/app/certs
-    openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
-        -keyout /opt/app/certs/server.key \
-        -out /opt/app/certs/server.crt \
-        -subj "/C=US/ST=State/L=City/O=Organization/CN=localhost"
-else
-    echo "Skipping self-signed certificate generation (--generate-cert not set)."
-fi
 
 
 # --- 7. 最终清理（适用于 Docker 构建阶段）---

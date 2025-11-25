@@ -58,17 +58,19 @@ docker logs -f app
 docker logs -f app > app.log
 
 # 从Docker镜像仓库拉取nginx镜像到本地
-docker pull nginx
+docker pull app
 
-# 在后台运行一个nginx容器（使用默认配置）
-docker run -d nginx
+docker pull app:0.0.1
 
-# 在后台运行一个nginx容器，并将宿主机的80端口映射到容器的80端口
-docker run -d -p 80:80 nginx
+# 在后台运行一个app容器（使用默认配置）
+docker run -d app:0.0.1
 
-# 在后台运行一个nginx容器，将宿主机的80端口映射到容器的80端口，
+# 在后台运行一个app容器，并将宿主机的80端口映射到容器的80端口
+docker run -d -p 80:80 app:0.0.1
+
+# 在后台运行一个app容器，将宿主机的80端口映射到容器的80端口，
 # 并将当前目录下的html文件夹挂载到容器的/usr/share/nginx/html目录
-docker run -d -p 80:80 -v $(pwd)/html:/usr/share/nginx/html nginx
+docker run -d -p 80:80 -v $(pwd)/html:/opt/app/html app:0.0.1
 
 # 将本地的registry/nginx镜像推送到镜像仓库
-docker push registry/nginx
+docker push registry/app:0.0.1

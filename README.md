@@ -12,12 +12,12 @@
 ### 2. Docker 配置文件
 - **位置**: `docker/` 目录下
 - **用途**: 单容器应用的构建和部署
-- **特点**: 包含各个服务的 [Dockerfile](file://./docker/demo/Dockerfile)，用于构建自定义镜像
+- **特点**: 包含各个服务的 [Dockerfile](./docker/demo/Dockerfile)，用于构建自定义镜像
 
 ### 3. Docker Compose 部署文件
 - **位置**: `docker-compose/` 目录下
 - **用途**: 多容器应用的编排和部署
-- **特点**: 使用 [docker-compose.yml](file://./docker-compose/docker-registry/docker-compose.yml) 文件定义服务集群，支持一键部署复杂应用
+- **特点**: 使用 [docker-compose.yml](./docker-compose/docker-registry/docker-compose.yml) 文件定义服务集群，支持一键部署复杂应用
 
 ## 使用方法
 

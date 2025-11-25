@@ -60,9 +60,17 @@ else
     exit 1
 fi
 
-# 创建 Docker systemd 服务文件
+service_file="/etc/systemd/system/docker.service"
+if [[ -f "$service_file" ]]; then
+    echo "服务文件 '$service_file' 已存在。"
+    echo "请手动修改 '$service_file' 文件，将 'ExecStart' 改为 '/usr/local/bin/dockerd'"
+    echo "然后执行 'systemctl daemon-reload' 重新加载服务配置"
+    echo "最后执行 'systemctl start docker' 启动 Docker"
+    exit 1
+fi
+
 echo "[✓] 正在创建 Docker systemd 服务配置..."
-cat /etc/systemd/system/docker.service <<'EOF'
+cat "$service_file" <<'EOF'
 [Unit]
 Description=Docker Application Container Engine
 Documentation=https://docs.docker.com
@@ -87,6 +95,12 @@ KillMode=process
 [Install]
 WantedBy=multi-user.target
 EOF
+# 检查是否创建成功
+if [[ $? -ne 0 ]]; then
+     echo "错误：创建服务文件 '$service_file' 失败！"
+     exit 1
+fi
+echo "[✓] Docker systemd 服务配置已创建。"
 
 # 重载 systemd 配置
 echo "[✓] 正在重载 systemd 配置..."
@@ -103,3 +117,7 @@ systemctl enable docker
 # 检查状态
 echo "[✓] 正在检查 Docker 服务状态..."
 systemctl status docker
+
+sudo systemctl --no-pager status docker || { echo "警告：服务状态检查可能有问题，请手动确认"; }
+
+echo "Docker 离线安装和配置完成！"

@@ -48,11 +48,6 @@ if command -v docker >/dev/null 2>&1; then
     echo "提示：首次使用需重启终端或执行 'source ~/.bashrc' 使命令生效"
     echo "当前版本：$(docker --version)"
     rm -rf $DOCKER_DIR
-
-    if [ -f "$HOME/.bashrc" ]; then
-        # shellcheck source=/dev/null
-        source "$HOME/.bashrc"
-    fi
 else
     echo "安装失败！请检查："
     echo "  1. 是否有权限？（需 sudo）"
@@ -121,8 +116,6 @@ systemctl enable docker
 
 # 检查状态
 echo "[✓] 正在检查 Docker 服务状态..."
-systemctl status docker
-
-sudo systemctl --no-pager status docker || { echo "警告：服务状态检查可能有问题，请手动确认"; }
+systemctl --no-pager status docker || { echo "警告：服务状态检查可能有问题，请手动确认"; }
 
 echo "Docker 离线安装和配置完成！"

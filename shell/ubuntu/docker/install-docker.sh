@@ -1,5 +1,6 @@
 #!/bin/bash
 
+# 查找并设置离线包路径
 DOCKER_OFFLINE=$(ls -d docker-*.tgz 2>/dev/null | head -1)
 echo "正在检查离线包... ${DOCKER_OFFLINE}"
 
@@ -28,6 +29,7 @@ tar -xzvf "${DOCKER_OFFLINE}"
 # 自动定位 Docker 解压目录
 DOCKER_DIR=./docker
 echo "Docker 解压目录：$DOCKER_DIR"
+
 if [ -z "$DOCKER_DIR" ]; then
     echo "错误：无法找到 Docker 解压目录！"
     echo "请检查 ${DOCKER_OFFLINE} 是否包含 Docker 二进制文件。"
@@ -46,6 +48,11 @@ if command -v docker >/dev/null 2>&1; then
     echo "提示：首次使用需重启终端或执行 'source ~/.bashrc' 使命令生效"
     echo "当前版本：$(docker --version)"
     rm -rf $DOCKER_DIR
+
+    if [ -f "$HOME/.bashrc" ]; then
+        # shellcheck source=/dev/null
+        source "$HOME/.bashrc"
+    fi
 else
     echo "安装失败！请检查："
     echo "  1. 是否有权限？（需 sudo）"

@@ -59,3 +59,41 @@ else
     echo "  2. 是否下载了正确的离线包？（官网静态包：https://download.docker.com/linux/static/stable/x86_64/）"
     exit 1
 fi
+
+cat /etc/systemd/system/docker.service <<'EOF'
+[Unit]
+Description=Docker Application Container Engine
+Documentation=https://docs.docker.com
+After=network-online.target firewalld.service
+Wants=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/local/bin/dockerd
+ExecReload=/bin/kill -s HUP $MAINPID
+TimeoutSec=0
+RestartSec=2
+Restart=always
+StartLimitBurst=3
+StartLimitInterval=60s
+LimitNOFILE=infinity
+LimitNPROC=infinity
+LimitCORE=infinity
+Delegate=yes
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# 重载 systemd 配置
+sudo systemctl daemon-reload
+
+# 启动 Docker
+sudo systemctl start docker
+
+# 设置开机自启
+sudo systemctl enable docker
+
+# 检查状态
+sudo systemctl status docker

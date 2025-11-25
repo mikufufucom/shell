@@ -1,0 +1,48 @@
+#!/bin/bash
+
+# 检查Docker是否已安装
+if command -v docker >/dev/null 2>&1; then
+    echo "✅ Docker 已安装！跳过安装步骤。"
+    echo "当前版本：$(docker --version)"
+    exit 0
+fi
+
+# 检查离线包是否存在
+if [ ! -f "docker-28.5.2.tgz" ]; then
+    echo "❌ 错误：未找到 docker-28.5.2.tgz 文件！"
+    echo "请确保将下载的离线包放在脚本同一目录下。"
+    echo "示例："
+    echo "  $ ls -l | grep docker-28.5.2.tgz"
+    exit 1
+fi
+
+echo "🚀 开始安装 Docker（离线版）..."
+echo "（提示：需要 sudo 权限，输入密码时请直接按回车）"
+
+# 解压离线包
+tar -xzvf docker-28.5.2.tgz
+
+# 自动定位 Docker 解压目录（兼容 docker-28.5.2 等命名）
+DOCKER_DIR=$(ls -d docker-* 2>/dev/null | head -1)
+if [ -z "$DOCKER_DIR" ]; then
+    echo "❌ 错误：无法找到 Docker 解压目录！"
+    echo "请检查 docker-28.5.2.tgz 是否包含 Docker 二进制文件。"
+    echo "常见问题：可能下载的不是官方静态包（如官网下载的 docker-28.5.2.tgz）。"
+    exit 1
+fi
+
+# 复制二进制文件到系统路径
+sudo cp "$DOCKER_DIR"/* /usr/local/bin/
+echo "✅ 已复制 Docker 二进制文件到 /usr/local/bin"
+
+# 验证安装
+if command -v docker >/dev/null 2>&1; then
+    echo "🎉 Docker 安装成功！"
+    echo "验证命令：docker --version"
+    echo "提示：首次使用需重启终端或执行 'source ~/.bashrc' 使命令生效"
+else
+    echo "⚠️ 安装失败！请检查："
+    echo "  1. 是否有权限？（需 sudo）"
+    echo "  2. 是否下载了正确的离线包？（官网静态包：https://download.docker.com/linux/static/stable/x86_64/）"
+    exit 1
+fi

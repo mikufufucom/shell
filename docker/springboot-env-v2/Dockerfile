@@ -35,7 +35,6 @@ RUN tar xzf nginx-source.tar.gz && \
     make -j$(nproc) && \
     make install
 
-
 # ==============================
 # Build Stage for Redis
 # ==============================
@@ -84,28 +83,29 @@ ENV PATH=$JAVA_HOME/bin:$MYSQL_HOME/bin:$REDIS_HOME/bin:$NGINX_HOME/sbin:$PATH
 # 设置工作目录
 WORKDIR /opt/app
 
-# --- 从 Nginx 构建阶段复制二进制文件 ---
+# --- 从构建阶段复制二进制文件 ---
 COPY --from=nginx-builder /opt/app/nginx /opt/app/nginx
-
-# --- 从 Redis 构建阶段复制二进制文件 ---
 COPY --from=redis-builder /opt/app/redis /opt/app/redis
 
-# --- 安装 MySQL (直接使用 deb 包) ---
-# 复制 MySQL deb 包
+# --- 复制依赖项 (注意顺序) ---
+# 复制 MySQL deb 包 (较少变化)
 COPY ./mysql/mysql-server_8.4.7-1ubuntu22.04_amd64.deb-bundle.tar /tmp/mysql-deb-bundle.tar
-# 复制 JRE 压缩包
+# 复制 JRE 压缩包 (较少变化)
 COPY ./jre/OpenJDK17U-jre_x64_linux_hotspot_17.0.17_10.tar.gz /tmp/openjdk-jre.tar.gz
-# --- 复制静态资源---
+
+# --- 复制应用资源 (较常变化) ---
+# 复制静态资源
 COPY ./html/ /opt/app/html/
-# --- 复制应用文件和脚本 ---
-COPY ./*.jar /opt/app/app.jar
+# 复制 SQL 脚本
 COPY ./sql/ /opt/app/sql/
+# 复制应用 Jar 包
+COPY ./*.jar /opt/app/app.jar
+# 复制脚本 (最后复制经常修改的)
 COPY ./bin/ /opt/app/bin/
 
-# -----------------------------
-# 安装 MySQL与解压JRE
-# -----------------------------
-# 解压 deb 包并安装
+
+# --- 安装和配置 MySQL ---
+# 1. 替换源并安装 (拆分大 RUN 指令)
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     set -eux; \
@@ -124,14 +124,23 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
     rm -rf /tmp/mysql-deb-bundle.tar /tmp/mysql-debs && \
     rm -rf /var/lib/apt/lists/* && \
     # 创建 MySQL 数据目录
-    mkdir -p /opt/app/mysql/data && \
+    mkdir -p /opt/app/mysql/data
+
+# --- 解压 JRE 和设置权限 ---
+# 2. 解压 JRE、设置权限、清理 (拆分大 RUN 指令)
+RUN set -eux; \
     # 解压 JRE 到 /opt/app/jre
     mkdir -p /opt/app/jre && \
-    tar xzf openjdk-jre.tar.gz --strip-components=1 -C /opt/app/jre && \
+    tar xzf /tmp/openjdk-jre.tar.gz --strip-components=1 -C /opt/app/jre && \
     # 清理安装包
     rm -rf /tmp/openjdk-jre.tar.gz && \
-    chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh && \
+    chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh
+
+# --- 初始化数据库 ---
+# 3. 执行初始化脚本 (如果它只应该运行一次)
+RUN set -eux; \
     /opt/app/bin/init.sh --db-name blog && \
+    # 如果 init.sh 只应在首次运行时执行，则在此处删除它
     rm -rf /opt/app/bin/init.sh
 
 # --- 声明端口 ---

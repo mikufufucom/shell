@@ -69,8 +69,12 @@ if [[ -f "$service_file" ]]; then
     exit 1
 fi
 
-echo "[✓] 正在创建 Docker systemd 服务配置..."
-cat "$service_file" <<'EOF'
+service_file="/etc/systemd/system/docker.service"
+if [[ -f "$service_file" ]]; then
+    echo "服务文件 '$service_file' 已存在，跳过创建。"
+else
+    echo "[✓] 正在创建 Docker systemd 服务配置..."
+    cat "$service_file" > /dev/null <<'EOF'
 [Unit]
 Description=Docker Application Container Engine
 Documentation=https://docs.docker.com
@@ -95,12 +99,13 @@ KillMode=process
 [Install]
 WantedBy=multi-user.target
 EOF
-# 检查是否创建成功
-if [[ $? -ne 0 ]]; then
-     echo "错误：创建服务文件 '$service_file' 失败！"
-     exit 1
+    # 检查是否创建成功
+    if [[ $? -ne 0 ]]; then
+        echo "错误：创建服务文件 '$service_file' 失败！"
+        exit 1
+    fi
+    echo "[✓] Docker systemd 服务配置已创建。"
 fi
-echo "[✓] Docker systemd 服务配置已创建。"
 
 # 重载 systemd 配置
 echo "[✓] 正在重载 systemd 配置..."

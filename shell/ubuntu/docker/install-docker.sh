@@ -23,7 +23,7 @@ echo "（提示：需要 sudo 权限，输入密码时请直接按回车）"
 tar -xzvf docker-28.5.2.tgz
 
 # 自动定位 Docker 解压目录
-DOCKER_DIR=docker
+DOCKER_DIR=./docker
 echo "Docker 解压目录：$DOCKER_DIR"
 if [ -z "$DOCKER_DIR" ]; then
     echo "错误：无法找到 Docker 解压目录！"
@@ -42,7 +42,7 @@ if command -v docker >/dev/null 2>&1; then
     echo "验证命令：docker --version"
     echo "提示：首次使用需重启终端或执行 'source ~/.bashrc' 使命令生效"
     echo "当前版本：$(docker --version)"
-    sudo rm -rf DOCKER_DIR
+    sudo rm -rf $DOCKER_DIR
 else
     echo "安装失败！请检查："
     echo "  1. 是否有权限？（需 sudo）"

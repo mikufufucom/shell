@@ -1,0 +1,138 @@
+#!/bin/bash
+
+# ==============================================================================
+# Docker 卸载脚本 (Ubuntu)
+# 功能: 尝试卸载通过 apt 或 .deb 包安装的 Docker 相关组件，并清理相关文件。
+# 作者: Assistant
+# 日期: 2023-10-27
+# 注意:
+#   - 此脚本会删除所有 Docker 数据（容器、镜像、卷等），请提前备份！
+#   - 需要 root 权限运行 (e.g., sudo ./uninstall_docker.sh)
+# ==============================================================================
+
+set -e # 遇到错误时退出
+
+echo "=============================="
+echo "开始卸载 Docker..."
+echo "=============================="
+
+# --- 1. 停止 Docker 服务 ---
+echo "正在停止 Docker 服务..."
+if systemctl is-active --quiet docker; then
+    sudo systemctl stop docker || { echo "警告: 停止 docker 服务失败"; }
+else
+    echo "Docker 服务未运行或不存在。"
+fi
+
+if systemctl is-active --quiet containerd; then
+    sudo systemctl stop containerd || { echo "警告: 停止 containerd 服务失败"; }
+else
+    echo "Containerd 服务未运行或不存在。"
+fi
+
+if systemctl is-active --quiet docker.socket; then
+    sudo systemctl stop docker.socket || { echo "警告: 停止 docker.socket 失败"; }
+else
+    echo "Docker Socket 未激活或不存在。"
+fi
+
+# --- 2. 卸载通过 APT 安装的 Docker 包 ---
+echo "正在通过 APT 卸载 Docker 包..."
+# 列出常见的 Docker 相关包并尝试卸载
+DOCKER_PACKAGES=(
+    "docker-ce" "docker-ce-cli" "containerd.io" "docker-buildx-plugin"
+    "docker-compose-plugin" "docker-ce-rootless-extras" "docker-scan-plugin"
+)
+
+for pkg in "${DOCKER_PACKAGES[@]}"; do
+    if dpkg -l | grep -q "^ii  $pkg "; then
+        echo "卸载包: $pkg"
+        sudo apt-get remove --purge -y "$pkg" || { echo "警告: 卸载 $pkg 失败"; }
+    else
+        echo "包 $pkg 未安装或不存在。"
+    fi
+done
+
+# --- 3. 删除 Docker APT 源和 GPG 密钥 ---
+echo "正在删除 Docker APT 源和 GPG 密钥..."
+# 删除源列表文件 (匹配包含 docker 的官方源)
+sudo rm -f /etc/apt/sources.list.d/docker*.list
+
+# 删除官方 GPG 密钥 (根据密钥 ID)
+# Docker 官方 GPG Key ID 可能随时间变化，请检查当前文档
+# 常见的旧 Key ID: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+# 当前推荐的 Key ID (从 download.docker.com 获取):
+DOCKER_GPG_KEY_ID="0EBFCD88"
+if apt-key list | grep -q "$DOCKER_GPG_KEY_ID"; then
+    echo "删除 Docker GPG 密钥 ($DOCKER_GPG_KEY_ID)..."
+    sudo apt-key del "$DOCKER_GPG_KEY_ID" || { echo "警告: 删除 GPG 密钥 $DOCKER_GPG_KEY_ID 失败"; }
+else
+    echo "未找到 Docker GPG 密钥 ($DOCKER_GPG_KEY_ID) 或已删除。"
+fi
+
+# 更新 APT 包索引
+echo "更新 APT 包索引..."
+sudo apt-get update || { echo "警告: 更新 APT 索引失败"; }
+
+# --- 4. 删除残留配置和数据目录 ---
+echo "正在删除 Docker 配置和数据目录..."
+
+# 主要数据目录
+DATA_PATHS=(
+    "/var/lib/docker"      # Docker 核心数据 (镜像、容器、卷、网络等)
+    "/etc/docker"          # Docker 配置文件
+    "/run/docker"          # 运行时状态
+    "/var/run/docker.sock" # Docker daemon socket
+    "/var/run/docker.*"    # 其他 Docker 运行时文件 (如 pid)
+)
+
+for path in "${DATA_PATHS[@]}"; do
+    if [ -e "$path" ]; then # 检查路径是否存在 (文件或目录)
+        echo "删除 $path ..."
+        sudo rm -rf "$path" || { echo "警告: 删除 $path 失败"; }
+    else
+        echo "$path 不存在。"
+    fi
+done
+
+# 用户家目录下的 Docker 配置 (如果存在)
+if [ -d "/home" ]; then
+    echo "搜索并删除用户家目录下的 .docker 配置..."
+    find /home -maxdepth 2 -type d -name ".docker" -exec echo "找到用户 Docker 配置: {}" \; -exec sudo rm -rf {} \;
+fi
+
+
+# --- 5. 清理用户组 ---
+echo "正在清理 docker 用户组..."
+if getent group docker > /dev/null 2>&1; then
+    echo "删除 docker 用户组..."
+    # 注意：这会将所有属于 docker 组的用户移出该组
+    sudo groupdel docker || { echo "警告: 删除 docker 用户组失败"; }
+else
+    echo "docker 用户组不存在。"
+fi
+
+# --- 6. 清理可能的手动安装文件 ---
+echo "正在清理可能的手动安装文件 (/usr/local/bin)..."
+MANUAL_BINS=("docker" "dockerd" "containerd" "containerd-shim" "ctr" "runc")
+for bin in "${MANUAL_BINS[@]}"; do
+    if [ -f "/usr/local/bin/$bin" ]; then
+        echo "删除手动安装的二进制文件: /usr/local/bin/$bin"
+        sudo rm -f "/usr/local/bin/$bin" || { echo "警告: 删除 /usr/local/bin/$bin 失败"; }
+    fi
+done
+
+# --- 7. 自动移除不需要的依赖包 ---
+echo "自动移除不需要的依赖包..."
+sudo apt-get autoremove -y || { echo "警告: autoremove 失败"; }
+
+# --- 8. 清理 APT 缓存 (可选) ---
+# echo "清理 APT 缓存..."
+# sudo apt-get clean || { echo "警告: 清理 APT 缓存失败"; }
+
+
+echo "=============================="
+echo "Docker 卸载完成!"
+echo "请注意：以下目录中的数据已被删除 (如果存在):"
+printf '%s\n' "${DATA_PATHS[@]}"
+echo "=============================="

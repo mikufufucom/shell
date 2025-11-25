@@ -1,0 +1,32 @@
+#!/bin/bash
+
+# 获取当前脚本所在目录的绝对路径并切换到该目录
+# 这确保了后续操作都在正确的目录下执行
+workDir=$(cd "$(dirname "$0")"; pwd)
+
+cd "$workDir" || { echo "Failed to change directory to $workDir" ; exit 1; }
+
+# 执行Docker安装脚本，确保Docker环境已准备就绪
+./install-docker.sh
+
+# 检查是否传入了镜像包名参数
+if [ $# -eq 0 ]; then
+    echo "Usage: $0 <image-package-name>"
+    echo "Example: $0 myapp-images.tar"
+    exit 1
+fi
+
+IMAGE_PACKAGE="$1"
+
+# 检查指定的镜像包是否存在
+if [ ! -f "$IMAGE_PACKAGE" ]; then
+    echo "Error: Image package '$IMAGE_PACKAGE' not found!"
+    exit 1
+fi
+
+# 加载指定的应用镜像包
+docker load -i "$IMAGE_PACKAGE"
+
+# 使用docker-compose启动容器服务
+# 根据docker-compose.yml配置文件以后台模式运行所有服务
+docker compose -f docker-compose.yml up -d

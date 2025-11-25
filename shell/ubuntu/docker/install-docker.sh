@@ -60,6 +60,8 @@ else
     exit 1
 fi
 
+# 创建 Docker systemd 服务文件
+echo "[✓] 正在创建 Docker systemd 服务配置..."
 cat /etc/systemd/system/docker.service <<'EOF'
 [Unit]
 Description=Docker Application Container Engine
@@ -87,13 +89,17 @@ WantedBy=multi-user.target
 EOF
 
 # 重载 systemd 配置
-sudo systemctl daemon-reload
+echo "[✓] 正在重载 systemd 配置..."
+systemctl daemon-reload
 
 # 启动 Docker
-sudo systemctl start docker
+echo "[✓] 正在启动 Docker 服务..."
+systemctl start docker
 
 # 设置开机自启
-sudo systemctl enable docker
+echo "[✓] 正在设置 Docker 开机自启..."
+systemctl enable docker
 
 # 检查状态
-sudo systemctl status docker
+echo "[✓] 正在检查 Docker 服务状态..."
+systemctl status docker

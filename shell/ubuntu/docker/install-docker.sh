@@ -42,6 +42,7 @@ if command -v docker >/dev/null 2>&1; then
     echo "验证命令：docker --version"
     echo "提示：首次使用需重启终端或执行 'source ~/.bashrc' 使命令生效"
     echo "当前版本：$(docker --version)"
+    sudo rm -rf DOCKER_DIR
 else
     echo "安装失败！请检查："
     echo "  1. 是否有权限？（需 sudo）"

@@ -32,17 +32,18 @@ show_menu() {
     echo "4. 删除镜像（$IMAGE_TAG）"
     echo "5. 启动服务（docker-compose）"
     echo "6. 构建镜像（$IMAGE_TAG）"
-    echo "7. 查看镜像构建历史（普通）"
-    echo "8. 查看镜像构建历史（详细）"
-    echo "9. 清理构建缓存"
-    echo "10. 进入容器交互式 shell"
-    echo "11. 从容器复制文件到主机（自定义路径）"
-    echo "12. 从主机复制文件到容器（自定义路径）"
-    echo "13. 查看容器日志（非实时）"
-    echo "14. 实时查看容器日志"
-    echo "15. 保存容器日志到文件"
-    echo "16. 退出工具"
-    echo -n "选择操作（1-16）: "
+    echo "7. 构建镜像（$IMAGE_TAG）（详细）"
+    echo "8. 查看镜像构建历史（普通）"
+    echo "9. 查看镜像构建历史（详细）"
+    echo "10. 清理构建缓存"
+    echo "11. 进入容器交互式 shell"
+    echo "12. 从容器复制文件到主机（自定义路径）"
+    echo "13. 从主机复制文件到容器（自定义路径）"
+    echo "14. 查看容器日志（非实时）"
+    echo "15. 实时查看容器日志"
+    echo "16. 保存容器日志到文件"
+    echo "17. 退出工具"
+    echo -n "选择操作（1-17）: "
 }
 
 # 检查容器是否存在
@@ -123,18 +124,22 @@ main() {
                 docker build -t "$IMAGE_TAG" .
                 ;;
             7)
+                echo -e "\n${GREEN}[✓] 构建镜像 ${IMAGE_TAG}（详细）...${NC}"
+                DOCKER_BUILDKIT=1 docker build --progress=plain -t "$IMAGE_TAG" .
+                ;;
+            8)
                 echo -e "\n${GREEN}[✓] 查看镜像构建历史（普通）...${NC}"
                 docker history "$IMAGE_TAG"
                 ;;
-            8)
+            9)
                 echo -e "\n${GREEN}[✓] 查看镜像构建历史（详细）...${NC}"
                 docker history --no-trunc --format "{{.CreatedBy}}  {{.Size}}" "$IMAGE_TAG"
                 ;;
-            9)
+            10)
                 echo -e "\n${GREEN}[✓] 清理构建缓存...${NC}"
                 docker builder prune -f
                 ;;
-            10)
+            11)
                 echo -e "\n${GREEN}[✓] 进入容器 shell (${CONTAINER_NAME})...${NC}"
                 if container_exists; then
                     docker exec -it "$CONTAINER_NAME" /bin/bash
@@ -142,10 +147,10 @@ main() {
                     echo -e "${RED}[✗] 容器 ${CONTAINER_NAME} 不存在${NC}"
                 fi
                 ;;
-            11)
+            12)
                 echo -e "\n${BLUE}[+] 从容器复制文件到主机（自定义路径）${NC}"
                 read -p "输入容器路径（例如: /opt/app/bin）: " container_path
-                read -p "输入本地目标路径（例如: ./app-bin）: " local_path
+                read -p "输入本地目标路径（例如: ./bin）: " local_path
 
                 if [ -z "$container_path" ] || [ -z "$local_path" ]; then
                     echo -e "${RED}[✗] 路径不能为空${NC}"
@@ -155,9 +160,9 @@ main() {
                     echo -e "${RED}[✗] 复制失败（检查路径是否存在）${NC}"
                 fi
                 ;;
-            12)
+            13)
                 echo -e "\n${BLUE}[+] 从主机复制文件到容器（自定义路径）${NC}"
-                read -p "输入本地源路径（例如: ./app-bin）: " local_path
+                read -p "输入本地源路径（例如: ./bin）: " local_path
                 read -p "输入容器目标路径（例如: /opt/app/bin）: " container_path
 
                 if [ -z "$local_path" ] || [ -z "$container_path" ]; then
@@ -168,15 +173,15 @@ main() {
                     echo -e "${RED}[✗] 复制失败（检查本地文件是否存在）${NC}"
                 fi
                 ;;
-            13)
+            14)
                 echo -e "\n${GREEN}[✓] 查看容器日志...${NC}"
                 docker logs "$CONTAINER_NAME"
                 ;;
-            14)
+            15)
                 echo -e "\n${GREEN}[✓] 实时查看容器日志...${NC}"
                 docker logs -f "$CONTAINER_NAME"
                 ;;
-            15)
+            16)
                 echo -e "\n${BLUE}[+] 保存容器日志到文件...${NC}"
                 read -p "输入日志文件名（例如: app.log）: " log_file
 
@@ -188,12 +193,12 @@ main() {
                     echo "（按 Ctrl+C 停止日志捕获）"
                 fi
                 ;;
-            16)
+            17)
                 echo -e "\n${BLUE}[✓] 工具已退出，祝你开发愉快！${NC}"
                 exit 0
                 ;;
             *)
-                echo -e "${RED}[✗] 无效选项，请输入 1-16${NC}"
+                echo -e "${RED}[✗] 无效选项，请输入 1-17${NC}"
                 ;;
         esac
     done

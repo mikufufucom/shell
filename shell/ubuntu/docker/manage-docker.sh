@@ -116,8 +116,44 @@ main() {
                 fi
                 ;;
             5)
-                echo -e "\n${GREEN}[✓] 启动服务（docker-compose up -d）...${NC}"
-                docker compose up -d
+                echo -e "\n${GREEN}[✓] 启动服务（尝试 docker compose up -d 或 docker-compose up -d）...${NC}"
+
+                # 初始化一个标志变量，表示命令是否成功执行
+                local COMPOSE_UP_SUCCESS=false
+
+                # 首先尝试使用新的 'docker compose' 命令
+                if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+                    echo "尝试使用 'docker compose up -d'..."
+                    if docker compose up -d; then
+                        COMPOSE_UP_SUCCESS=true
+                        echo -e "${GREEN}[✓] 'docker compose up -d' 执行成功。${NC}"
+                    else
+                        echo -e "${RED}[✗] 'docker compose up -d' 执行失败。${NC}"
+                    fi
+                else
+                    echo "'docker compose' 命令不可用或版本检查失败。"
+                fi
+
+                # 如果 'docker compose' 失败或不可用，则尝试 'docker-compose'
+                if [ "$COMPOSE_UP_SUCCESS" = false ]; then
+                    if command -v docker-compose >/dev/null 2>&1; then
+                        echo "回退到使用 'docker-compose up -d'..."
+                        if docker-compose up -d; then
+                            COMPOSE_UP_SUCCESS=true
+                            echo -e "${GREEN}[✓] 'docker-compose up -d' 执行成功。${NC}"
+                        else
+                            echo -e "${RED}[✗] 'docker-compose up -d' 执行失败。${NC}"
+                        fi
+                    else
+                         echo -e "${RED}[✗] 'docker-compose' 命令也未找到。${NC}"
+                    fi
+                fi
+
+                # 最终检查
+                if [ "$COMPOSE_UP_SUCCESS" = false ]; then
+                    echo "${RED}[✗] 无法使用 'docker compose up -d' 或 'docker-compose up -d' 启动服务。${NC}"
+                    exit 1 # 以非零状态退出，表示脚本执行失败
+                fi
                 ;;
             6)
                 echo -e "\n${GREEN}[✓] 构建镜像 ${IMAGE_TAG}...${NC}"

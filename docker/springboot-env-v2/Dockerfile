@@ -122,6 +122,8 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
     echo "mysql-community-server mysql-community-server/re-root-pass password ''" | debconf-set-selections && \
     # 清理安装包和缓存
     rm -rf /tmp/mysql-deb-bundle.tar /tmp/mysql-debs && \
+    # APT 缓存清理
+    apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
     # 创建 MySQL 数据目录
     mkdir -p /opt/app/mysql/data

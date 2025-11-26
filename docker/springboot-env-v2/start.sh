@@ -15,7 +15,7 @@ REDIS_PID_FILE="${WORK_DIR}/redis/redis.pid"
 NGINX_PID_FILE="${WORK_DIR}/nginx/nginx.pid"
 JAVA_PID_FILE="${WORK_DIR}/java.pid"
 
-# 日志文件路径 (这些仅用于 Java 应用)
+# 日志文件路径 (这些仅用于需要重定向的服务，如 Java)
 JAVA_LOG_FILE="${LOG_BASE_DIR}/java/java.log"
 
 # 确保 MySQL 运行所需的目录存在
@@ -57,59 +57,19 @@ stop_process() {
     fi
 }
 
-# 函数：启动一个通用进程 (用于需要日志重定向的服务，如 Java)
-# 参数: $1 = 启动命令, $2 = 日志文件, $3 = PID 文件路径, $4 = 服务名称
-start_generic_process_with_log_redirect() {
-    local command="$1"
-    local log_file="$2"
-    local pid_file="$3"
-    local name="$4"
-
-    # 检查是否已在运行
-    if [[ -f "$pid_file" ]]; then
-        local pid
-        pid=$(cat "$pid_file")
-        if kill -0 "$pid" 2>/dev/null; then
-           echo "$name is already running (PID: $pid). Skipping start."
-           return 0
-        else
-            echo "Stale PID file found for $name. Removing it."
-            rm -f "$pid_file"
-        fi
-    fi
-
-    echo "Starting $name with log redirect..."
-    echo "Executing command: $command"
-    echo "Logging to: $log_file"
-    #当 command 变量包含带有空格的参数时，使用双引号会将整个命令字符串当作单一命令执行
-    #例如：如果 command="java -jar app.jar --param value"，会被当作文件名而非命令执行
-    # 使用 eval（需确保 command 内容安全）
-    eval "nohup $command >> $log_file 2>&1 &"
-    local new_pid=$!
-    echo $new_pid > "$pid_file"
-    # 简单等待一下，让程序有机会写入可能的内部 PID 文件或绑定端口
-    local max_wait=10
-    local count=0
-    while [[ $count -lt $max_wait ]]; do
-        if kill -0 "$new_pid" 2>/dev/null; then
-            echo "$name started with PID $new_pid."
-            return 0
-        fi
-        sleep 1
-        ((count++))
-    done
-
-    echo "Failed to start $name. Check logs at $log_file."
-    rm -f "$pid_file" # 清理失败的 PID 文件
-    return 1
-}
-
-# 函数：启动一个通用进程 (用于使用自身日志系统的服务，如 Nginx, Redis)
-# 参数: $1 = 启动命令, $2 = PID 文件路径, $3 = 服务名称
-start_generic_process_native_logging() {
+# 函数：启动一个通用进程
+# 参数:
+# $1 = 启动命令
+# $2 = PID 文件路径
+# $3 = 服务名称
+# $4 = 日志重定向标志 ("redirect" 或 "native")
+# $5 = (可选) 日志文件路径 (仅当 $4 == "redirect" 时使用)
+start_generic_process() {
     local command="$1"
     local pid_file="$2"
     local name="$3"
+    local log_mode="$4" # "redirect" or "native"
+    local log_file="$5" # Used only if log_mode is "redirect"
 
     # 检查是否已在运行
     if [[ -f "$pid_file" ]]; then
@@ -124,14 +84,32 @@ start_generic_process_native_logging() {
         fi
     fi
 
-    echo "Starting $name (using native logging)..."
-    echo "Executing command: $command"
-    # 使用 eval（需确保 command 内容安全）
-    # 注意：这里没有重定向 >> ... 2>&1
-    eval "nohup $command > /dev/null 2>&1 &"
+    echo "Starting $name (log mode: $log_mode)..."
+
+    if [[ "$log_mode" == "redirect" ]]; then
+        if [[ -z "$log_file" ]]; then
+            echo "Error: Log file path must be provided when log mode is 'redirect' for $name."
+            return 1
+        fi
+        echo "Executing command: $command"
+        echo "Redirecting logs to: $log_file"
+        # 使用 eval（需确保 command 内容安全）
+        eval "nohup $command >> \"$log_file\" 2>&1 &"
+    elif [[ "$log_mode" == "native" ]]; then
+        echo "Executing command: $command"
+        echo "Using service's native logging."
+        # 使用 eval（需确保 command 内容安全）
+        # 将 nohup 的输出重定向到 /dev/null，让服务自行处理日志
+        eval "nohup $command > /dev/null 2>&1 &"
+    else
+        echo "Error: Invalid log mode '$log_mode' for $name. Use 'redirect' or 'native'."
+        return 1
+    fi
+
     local new_pid=$!
     echo $new_pid > "$pid_file"
     # 简单等待一下，让程序有机会写入可能的内部 PID 文件或绑定端口
+    # 增加等待时间和重试机制
     local max_wait=10
     local count=0
     while [[ $count -lt $max_wait ]]; do
@@ -143,9 +121,15 @@ start_generic_process_native_logging() {
         ((count++))
     done
 
-    echo "Failed to start $name. Check its native log files."
+    echo "Failed to start $name."
+    if [[ "$log_mode" == "redirect" ]]; then
+        echo "Check logs at $log_file."
+    else
+        echo "Check the service's native log files."
+    fi
     rm -f "$pid_file" # 清理失败的 PID 文件
     return 1
+
 }
 
 
@@ -168,8 +152,7 @@ start_mysql() {
 
     echo "Starting MySQL (using native logging)..."
     # 启动 MySQL，不重定向输出，让它使用 my.cnf 中的配置
-    # 注意：--log-error 可以在命令行指定，但最好在 my.cnf 中配置
-    # 这里假设 my.cnf 已经配置好了日志路径
+    # 注意：确保 my.cnf 中设置了正确的 log-error 路径，例如指向 $MYSQL_NATIVE_LOG_FILE
     nohup mysqld \
         --defaults-file=/etc/mysql/my.cnf \
         --datadir="${WORK_DIR}/mysql/data" \
@@ -186,11 +169,11 @@ start_mysql() {
         if kill -0 "$mysql_pid" 2>/dev/null; then
             echo "MySQL started with PID $mysql_pid."
         else
-            echo "MySQL process seems to have died after startup. Check MySQL's native error log (usually in datadir or specified in my.cnf)."
+            echo "MySQL process seems to have died after startup. Check MySQL's native error log (e.g., $MYSQL_NATIVE_LOG_FILE or in datadir)."
             return 1
         fi
     else
-        echo "Failed to find MySQL PID file after startup. Check MySQL's native error log (usually in datadir or specified in my.cnf)."
+        echo "Failed to find MySQL PID file after startup. Check MySQL's native error log (e.g., $MYSQL_NATIVE_LOG_FILE or in datadir)."
         return 1
     fi
 }
@@ -206,16 +189,13 @@ restart_mysql() {
 
 # ---- Redis ----
 start_redis() {
-    # 假设 redis.conf 中已经正确配置了 logfile 和 dir (dir 会影响 dump.rdb 和 appendonly.aof 的位置)
-    # 如果需要动态修改配置，可以在启动前处理 redis.conf 文件
-    # 例如，确保 redis.conf 包含类似：
-    # logfile /opt/app/logs/redis/redis.log
-    # dir /opt/app/redis/data
-
-    start_generic_process_native_logging \
+    # 调用通用函数，指定使用原生日志模式
+    start_generic_process \
         "${WORK_DIR}/redis/bin/redis-server ${WORK_DIR}/redis/conf/redis.conf" \
         "$REDIS_PID_FILE" \
-        "Redis"
+        "Redis" \
+        "native" \
+        "" # 空字符串，因为不重定向
 }
 stop_redis() {
     stop_process "$REDIS_PID_FILE" "Redis"
@@ -228,11 +208,13 @@ restart_redis() {
 
 # ---- Java Application ----
 start_java() {
-    start_generic_process_with_log_redirect \
+    # 调用通用函数，指定重定向日志模式并提供日志文件路径
+    start_generic_process \
         "${WORK_DIR}/jre/bin/java -jar ${WORK_DIR}/app.jar" \
-        "$JAVA_LOG_FILE" \
         "$JAVA_PID_FILE" \
-        "Java Application"
+        "Java Application" \
+        "redirect" \
+        "$JAVA_LOG_FILE"
 }
 stop_java() {
     stop_process "$JAVA_PID_FILE" "Java Application"
@@ -245,15 +227,13 @@ restart_java() {
 
 # ---- Nginx ----
 start_nginx() {
-    # 假设 nginx.conf 中已经正确配置了 access_log 和 error_log
-    # 例如，在 http 或 server 块中：
-    # access_log /opt/app/logs/nginx/access.log;
-    # error_log /opt/app/logs/nginx/error.log;
-
-    start_generic_process_native_logging \
+     # 调用通用函数，指定使用原生日志模式
+    start_generic_process \
         "${WORK_DIR}/nginx/sbin/nginx -c ${WORK_DIR}/nginx/conf/nginx.conf" \
         "$NGINX_PID_FILE" \
-        "Nginx"
+        "Nginx" \
+        "native" \
+        "" # 空字符串，因为不重定向
 }
 stop_nginx() {
     stop_process "$NGINX_PID_FILE" "Nginx"
@@ -269,6 +249,7 @@ restart_nginx() {
 
 all_start() {
     echo "=== Starting all services in order ==="
+    # 注意：MySQL 有自己的启动函数，因为它有一些特殊的初始化检查
     start_mysql || { echo "Failed to start MySQL. Aborting."; return 1; }
     start_redis || { echo "Failed to start Redis. Aborting."; return 1; }
     start_java  || { echo "Failed to start Java Application. Aborting."; return 1; }
@@ -320,13 +301,13 @@ esac
 # 执行对应的操作
 case "$SERVICE" in
     mysql)
-        "${ACTION}_mysql" # 修正：调用正确的函数名 (start_mysql, stop_mysql, restart_mysql)
+        "${ACTION}_mysql" # 调用 MySQL 特定的函数
         ;;
     redis|java|nginx)
-        "${ACTION}_${SERVICE}" # 对于其他服务，组合动作用函数名
+        "${ACTION}_${SERVICE}" # 调用通用的函数 (start_redis, stop_java 等)
         ;;
     all)
-        "all_${ACTION}" # 对于 all，组合动作用函数名
+        "all_${ACTION}" # 调用全局控制函数 (all_start, all_stop 等)
         ;;
     *)
         echo "Invalid service '$SERVICE'. Valid services are: mysql, redis, java, nginx, all."

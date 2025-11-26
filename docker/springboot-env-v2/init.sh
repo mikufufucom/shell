@@ -53,10 +53,58 @@ done
 
 echo "Starting initialization script..."
 
-# --- 1. 启动 MySQL ---
-echo "Initializing MySQL..."
+# --- 0. 创建 MySQL 配置文件目录和文件 ---
+echo "Creating MySQL configuration directory and file..."
+mkdir -p /opt/app/mysql/conf
 mkdir -p /opt/app/mysql/data
 mkdir -p /opt/app/mysql/run
+
+# 定义 MySQL 配置文件路径
+MYSQL_CUSTOM_CONF_FILE="/opt/app/mysql/conf/my.cnf"
+
+# 检查配置文件是否已存在，如果不存在则创建
+if [ ! -f "$MYSQL_CUSTOM_CONF_FILE" ]; then
+    echo "Creating custom MySQL config file at $MYSQL_CUSTOM_CONF_FILE..."
+    cat > "$MYSQL_CUSTOM_CONF_FILE" <<EOL
+[mysqld]
+# 基本路径设置
+basedir         = /usr
+datadir         = /opt/app/mysql/data
+socket          = /opt/app/mysql/run/mysqld.sock
+pid-file        = /opt/app/mysql/run/mysqld.pid
+tmpdir          = /tmp
+
+# 用户设置
+user            = mysql
+
+# InnoDB 设置
+innodb_temp_data_file_path = ibtmp1:12M:autoextend:max:500M
+
+# 其他常用设置（可选）
+# port            = 3306
+# bind-address    = 127.0.0.1
+# skip-networking # 如果只想通过 socket 连接可以启用
+# character-set-server = utf8mb4
+# collation-server = utf8mb4_unicode_ci
+log-error       = /opt/app/logs/mysql/mysql_error.log
+slow-query-log  = 1
+slow-query-log-file = /opt/app/logs/mysql/slow.log
+long_query_time = 2
+
+[client]
+socket          = /opt/app/mysql/run/mysqld.sock
+
+[mysql]
+socket          = /opt/app/mysql/run/mysqld.sock
+EOL
+    echo "Custom MySQL config file created."
+else
+    echo "Custom MySQL config file already exists, skipping creation."
+fi
+
+
+# --- 1. 启动 MySQL ---
+echo "Initializing MySQL data directory if needed..."
 
 # 初始化数据目录（仅第一次）
 if [ ! -d "/opt/app/mysql/data/mysql" ]; then
@@ -64,23 +112,17 @@ if [ ! -d "/opt/app/mysql/data/mysql" ]; then
   # 确保目录权限正确（新增！）
   chown -R mysql:mysql /opt/app/mysql/data
   chown -R mysql:mysql /opt/app/mysql/run
-  mysqld --initialize-insecure \
-    --datadir=/opt/app/mysql/data \
-    --basedir=/usr \
-    --user=mysql
+  # 使用自定义配置文件进行初始化
+  mysqld --defaults-file="$MYSQL_CUSTOM_CONF_FILE" --initialize-insecure --user=mysql
 else
   echo "MySQL data directory already initialized, skipping."
 fi
 
 # 启动 MySQL 实例
-echo "Starting MySQL server..."
-/usr/sbin/mysqld --defaults-file=/etc/mysql/my.cnf \
-  --datadir=/opt/app/mysql/data \
-  --socket=/opt/app/mysql/run/mysqld.sock \
-  --pid-file=/opt/app/mysql/run/mysqld.pid \
-  --tmpdir=/tmp \
+echo "Starting MySQL server with custom config..."
+# 使用自定义配置文件启动 MySQL
+/usr/sbin/mysqld --defaults-file="$MYSQL_CUSTOM_CONF_FILE" \
   --user=mysql \
-  --innodb-temp-data-file-path=ibtmp1:12M:autoextend:max:500M \
   &
 MYSQL_PID=$!
 
@@ -88,6 +130,12 @@ MYSQL_PID=$!
 echo "Waiting for MySQL to start..."
 timeout 30 sh -c 'until mysqladmin ping --socket=/opt/app/mysql/run/mysqld.sock --silent; do sleep 1; done' || {
   echo "MySQL failed to start within 30 seconds."
+  # 尝试打印错误日志帮助诊断
+  ERROR_LOG=$(grep -i "error" /opt/app/mysql/data/*.err 2>/dev/null | tail -n 5) || true
+  if [ -n "$ERROR_LOG" ]; then
+      echo "Last few lines from error log:"
+      echo "$ERROR_LOG"
+  fi
   exit 1
 }
 echo "MySQL started."
@@ -200,7 +248,7 @@ bind 127.0.0.1
 timeout 0
 tcp-keepalive 0
 loglevel notice
-logfile ""
+logfile /opt/app/logs/redis/redis.log
 databases 16
 save 900 1
 save 300 10
@@ -296,8 +344,3 @@ http {
 EOL
 
 echo "Initialization complete. Waiting for manual service start or container run..."
-
-# 如果脚本执行到这里没有退出，说明初始化成功。
-# 可以在这里添加等待命令或启动其他前台进程（如果需要的话），
-# 或者让容器保持运行状态（例如 tail -f /dev/null）。
-# 对于构建阶段，通常脚本执行完就结束了，清理工作由 EXIT trap 完成。

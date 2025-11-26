@@ -152,15 +152,34 @@ cleanup_and_shutdown_mysql() {
     kill -9 "$MYSQL_PID" || true
   fi
 
-  # === 可选：清理 MySQL 运行时生成的临时文件 ===
-  echo "Cleaning up temporary MySQL files..."
+  # --- 清理 MySQL 数据和临时文件 ---
+  echo "Cleaning up MySQL data and temporary files..."
+  # 删除 InnoDB 日志文件
   find /opt/app/mysql/data -name "ib_logfile*" -delete 2>/dev/null || true
+  # 删除 Aria 引擎日志
   find /opt/app/mysql/data -name "aria_log.*" -delete 2>/dev/null || true
+  # 清理 InnoDB 临时表空间内容
   rm -rf /opt/app/mysql/data/mysql/innodb_temp/* 2>/dev/null || true
+  # 删除 PID 和 Socket 文件
   rm -f /opt/app/mysql/run/mysqld.pid /opt/app/mysql/run/mysqld.sock 2>/dev/null || true
-
-  # 清理系统 tmp
+  # 清理系统 tmp 目录下的 MySQL 相关临时文件
   rm -rf /tmp/ib* /tmp/mysql* 2>/dev/null || true
+  # 清理 InnoDB 重做日志和临时文件目录内容 (保留目录结构)
+  rm -rf /opt/app/mysql/data/#innodb_redo/* 2>/dev/null || true
+  rm -rf /opt/app/mysql/data/#innodb_temp/* 2>/dev/null || true
+
+
+  # --- 通用最终清理 (适用于 Docker 构建阶段) ---
+  echo "Final general cleanup: removing caches and temp files..."
+
+  # 删除临时 socket、日志等（双重保险）
+  rm -f /tmp/mysql.sock* /tmp/aria_* 2>/dev/null || true
+  # 注意：这里不再删除整个 /opt/app/mysql/run 目录，只清理其内的文件
+  # 因为其他服务可能也需要这个 run 目录
+  rm -f /opt/app/mysql/run/* 2>/dev/null || true
+  rm -rf /opt/app/sql 2>/dev/null || true # 删除 SQL 脚本目录
+
+  echo "All services shut down and cleaned up."
 }
 
 # 调用关闭函数
@@ -276,21 +295,9 @@ http {
 }
 EOL
 
+echo "Initialization complete. Waiting for manual service start or container run..."
 
-# --- 7. 最终清理（适用于 Docker 构建阶段）---
-echo "Final cleanup: removing caches and temp files..."
-
-# APT 缓存清理
-apt-get clean && rm -rf /var/lib/apt/lists/*
-
-# 删除安装包缓存
-rm -rf /tmp/mysql* /tmp/redis* /tmp/nginx* /tmp/openjdk* /tmp/*.deb /tmp/*.tar*
-
-# 删除临时 socket、日志等（双重保险）
-rm -f /tmp/mysql.sock* /tmp/aria_* /opt/app/mysql/run/* 2>/dev/null || true
-rm -rf /opt/app/sql
-# 清理 InnoDB 重做日志
-rm -rf /opt/app/mysql/data/#innodb_redo/*
-rm -rf /opt/app/mysql/data/#innodb_temp/*
-
-echo "Initialization complete. All services cleaned up."
+# 如果脚本执行到这里没有退出，说明初始化成功。
+# 可以在这里添加等待命令或启动其他前台进程（如果需要的话），
+# 或者让容器保持运行状态（例如 tail -f /dev/null）。
+# 对于构建阶段，通常脚本执行完就结束了，清理工作由 EXIT trap 完成。

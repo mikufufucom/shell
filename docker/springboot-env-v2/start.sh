@@ -152,11 +152,9 @@ start_mysql() {
 
     echo "Starting MySQL (using native logging)..."
     # 启动 MySQL，不重定向输出，让它使用 my.cnf 中的配置
-    # 注意：确保 my.cnf 中设置了正确的 log-error 路径，例如指向 $MYSQL_NATIVE_LOG_FILE
+    # 注意：确保 my.cnf 中设置了正确的 log-error 路径
     nohup mysqld \
-        --defaults-file=/etc/mysql/my.cnf \
-        --datadir="${WORK_DIR}/mysql/data" \
-        --socket="${WORK_DIR}/mysql/run/mysqld.sock" \
+        --defaults-file=/opt/app/mysql/conf/my.cnf \
         --pid-file="$MYSQL_PID_FILE" \
         --user=mysql \
         > /dev/null 2>&1 & # 不重定向到脚本定义的日志，使用 MySQL 自身日志

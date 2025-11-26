@@ -102,6 +102,33 @@ EOF
     echo "[✓] Docker systemd 服务配置已创建。"
 fi
 
+if [[ -f "/etc/docker/daemon.json" ]]; then
+    echo "配置文件 '/etc/docker/daemon.json' 已存在，跳过创建。"
+else
+    echo "[✓] 创建 Docker 配置文件 '/etc/docker/daemon.json'..."
+    mkdir -p /etc/docker
+    cat > /etc/docker/daemon.json <<'EOF'
+{
+	"registry-mirrors": [
+		"https://docker.1panel.live",
+		"https://hub.1panel.dev",
+		"https://docker.fnnas.com",
+		"https://docker.m.daocloud.io",
+		"https://dockerproxy.net",
+		"https://docker.amingg.com",
+		"https://docker.anye.in",
+		"https://docker.367231.xyz"
+	]
+}
+EOF
+    # 检查是否创建成功
+    if [[ $? -ne 0 ]]; then
+        echo "错误：创建配置文件 '/etc/docker/daemon.json' 失败！"
+        exit 1
+    fi
+    echo "[✓] Docker 配置文件已创建。"
+fi
+
 # 重载 systemd 配置
 echo "[✓] 正在重载 systemd 配置..."
 systemctl daemon-reload

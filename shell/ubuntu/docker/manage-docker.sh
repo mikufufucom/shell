@@ -121,11 +121,13 @@ main() {
                 ;;
             6)
                 echo -e "\n${GREEN}[✓] 构建镜像 ${IMAGE_TAG}...${NC}"
-                docker build -t "$IMAGE_TAG" .
+                read -p "输入Dockerfile的路径（例如: ./）: " dockerflie_path
+                docker build -t "$IMAGE_TAG" $dockerflie_path
                 ;;
             7)
                 echo -e "\n${GREEN}[✓] 构建镜像 ${IMAGE_TAG}（详细）...${NC}"
-                DOCKER_BUILDKIT=1 docker build --progress=plain -t "$IMAGE_TAG" .
+                read -p "输入Dockerfile的路径（例如: ./）: " dockerflie_path
+                DOCKER_BUILDKIT=1 docker build --progress=plain -t "$IMAGE_TAG" $dockerflie_path
                 ;;
             8)
                 echo -e "\n${GREEN}[✓] 查看镜像构建历史（普通）...${NC}"

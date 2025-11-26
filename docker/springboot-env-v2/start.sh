@@ -5,6 +5,18 @@
 WORK_DIR="/opt/app"
 cd "${WORK_DIR}" || { echo "Error: Failed to change directory to ${WORK_DIR}"; exit 1; }
 
+# 判断是否已初始化
+if [ ! -d "/opt/app/mysql/data/mysql" ]; then
+  /opt/app/bin/init.sh --db-name blog
+  if [ $? -ne 0 ]; then
+      echo "Error: Failed to run init.sh"
+      exit 1
+  fi
+  rm -rf /opt/app/bin/init.sh
+else
+  echo "MySQL has already been initialized. Skipping init.sh..."
+fi
+
 # 日志目录
 LOG_BASE_DIR="${WORK_DIR}/logs"
 mkdir -p "${LOG_BASE_DIR}/nginx" "${LOG_BASE_DIR}/redis" "${LOG_BASE_DIR}/java"

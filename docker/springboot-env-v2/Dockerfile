@@ -138,13 +138,6 @@ RUN set -eux; \
     rm -rf /tmp/openjdk-jre.tar.gz && \
     chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh
 
-# --- 初始化数据库 ---
-# 3. 执行初始化脚本 (如果它只应该运行一次)
-RUN set -eux; \
-    /opt/app/bin/init.sh --db-name blog && \
-    # 如果 init.sh 只应在首次运行时执行，则在此处删除它
-    rm -rf /opt/app/bin/init.sh
-
 # --- 声明端口 ---
 EXPOSE 80 3306 6379
 

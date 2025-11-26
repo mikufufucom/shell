@@ -7,7 +7,9 @@ cd "${WORK_DIR}" || { echo "Error: Failed to change directory to ${WORK_DIR}"; e
 
 # 日志目录
 LOG_BASE_DIR="${WORK_DIR}/logs"
-mkdir -p "${LOG_BASE_DIR}/mysql" "${LOG_BASE_DIR}/nginx" "${LOG_BASE_DIR}/redis" "${LOG_BASE_DIR}/java"
+mkdir -p "${LOG_BASE_DIR}/nginx" "${LOG_BASE_DIR}/redis" "${LOG_BASE_DIR}/java"
+#创建软链接：将 /opt/app/mysql/logs 映射到挂载目录下的子目录
+ln -sf /opt/app/mysql/logs "${LOG_BASE_DIR}/mysql"
 
 # PID 文件路径
 MYSQL_PID_FILE="${WORK_DIR}/mysql/run/mysqld.pid"

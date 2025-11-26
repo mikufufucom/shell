@@ -150,3 +150,4 @@ EXPOSE 80 3306 6379
 
 # --- 容器启动命令 ---
 CMD ["/opt/app/bin/start.sh"]
+#CMD ["top","-b"]

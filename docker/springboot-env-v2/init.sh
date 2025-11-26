@@ -58,6 +58,7 @@ echo "Creating MySQL configuration directory and file..."
 mkdir -p /opt/app/mysql/conf
 mkdir -p /opt/app/mysql/data
 mkdir -p /opt/app/mysql/run
+mkdir -p /opt/app/mysql/logs
 
 # 定义 MySQL 配置文件路径
 MYSQL_CUSTOM_CONF_FILE="/opt/app/mysql/conf/my.cnf"
@@ -68,17 +69,17 @@ if [ ! -f "$MYSQL_CUSTOM_CONF_FILE" ]; then
     cat > "$MYSQL_CUSTOM_CONF_FILE" <<EOL
 [mysqld]
 # 基本路径设置
-basedir         = /usr
-datadir         = /opt/app/mysql/data
-socket          = /opt/app/mysql/run/mysqld.sock
-pid-file        = /opt/app/mysql/run/mysqld.pid
-tmpdir          = /tmp
+basedir=/usr
+datadir=/opt/app/mysql/data
+socket=/opt/app/mysql/run/mysqld.sock
+pid-file=/opt/app/mysql/run/mysqld.pid
+tmpdir=/tmp
 
 # 用户设置
-user            = mysql
+user=mysql
 
 # InnoDB 设置
-innodb_temp_data_file_path = ibtmp1:12M:autoextend:max:500M
+innodb_temp_data_file_path=ibtmp1:12M:autoextend:max:500M
 
 # 其他常用设置（可选）
 # port            = 3306
@@ -86,16 +87,16 @@ innodb_temp_data_file_path = ibtmp1:12M:autoextend:max:500M
 # skip-networking # 如果只想通过 socket 连接可以启用
 # character-set-server = utf8mb4
 # collation-server = utf8mb4_unicode_ci
-log-error       = /opt/app/logs/mysql/mysql_error.log
-slow-query-log  = 1
-slow-query-log-file = /opt/app/logs/mysql/slow.log
-long_query_time = 2
+log-error=/opt/app/mysql/logs/mysql_error.log
+slow-query-log=1
+slow-query-log-file=/opt/app/mysql/logs/slow.log
+long_query_time=2
 
 [client]
-socket          = /opt/app/mysql/run/mysqld.sock
+socket=/opt/app/mysql/run/mysqld.sock
 
 [mysql]
-socket          = /opt/app/mysql/run/mysqld.sock
+socket=/opt/app/mysql/run/mysqld.sock
 EOL
     echo "Custom MySQL config file created."
 else
@@ -112,6 +113,8 @@ if [ ! -d "/opt/app/mysql/data/mysql" ]; then
   # 确保目录权限正确（新增！）
   chown -R mysql:mysql /opt/app/mysql/data
   chown -R mysql:mysql /opt/app/mysql/run
+  chown -R mysql:mysql /opt/app/mysql/conf
+  chown -R mysql:mysql /opt/app/mysql/logs
   # 使用自定义配置文件进行初始化
   mysqld --defaults-file="$MYSQL_CUSTOM_CONF_FILE" --initialize-insecure --user=mysql
 else

@@ -17,20 +17,11 @@ else
   echo "MySQL has already been initialized. Skipping init.sh..."
 fi
 
-# 日志目录
-LOG_BASE_DIR="${WORK_DIR}/logs"
-mkdir -p "${LOG_BASE_DIR}/nginx" "${LOG_BASE_DIR}/redis" "${LOG_BASE_DIR}/java"
-#创建软链接：将 /opt/app/mysql/logs 映射到挂载目录下的子目录
-ln -sf /opt/app/mysql/logs "${LOG_BASE_DIR}/mysql"
-
 # PID 文件路径
 MYSQL_PID_FILE="${WORK_DIR}/mysql/run/mysqld.pid"
 REDIS_PID_FILE="${WORK_DIR}/redis/redis.pid"
 NGINX_PID_FILE="${WORK_DIR}/nginx/nginx.pid"
 JAVA_PID_FILE="${WORK_DIR}/java.pid"
-
-# 日志文件路径 (这些仅用于需要重定向的服务，如 Java)
-JAVA_LOG_FILE="${LOG_BASE_DIR}/java/java.log"
 
 # 确保 MySQL 运行所需的目录存在
 mkdir -p "${WORK_DIR}/mysql/run" "${WORK_DIR}/mysql/data"
@@ -76,14 +67,10 @@ stop_process() {
 # $1 = 启动命令
 # $2 = PID 文件路径
 # $3 = 服务名称
-# $4 = 日志重定向标志 ("redirect" 或 "native")
-# $5 = (可选) 日志文件路径 (仅当 $4 == "redirect" 时使用)
 start_generic_process() {
     local command="$1"
     local pid_file="$2"
     local name="$3"
-    local log_mode="$4" # "redirect" or "native"
-    local log_file="$5" # Used only if log_mode is "redirect"
 
     # 检查是否已在运行
     if [[ -f "$pid_file" ]]; then
@@ -98,27 +85,13 @@ start_generic_process() {
         fi
     fi
 
-    echo "Starting $name (log mode: $log_mode)..."
-
-    if [[ "$log_mode" == "redirect" ]]; then
-        if [[ -z "$log_file" ]]; then
-            echo "Error: Log file path must be provided when log mode is 'redirect' for $name."
-            return 1
-        fi
-        echo "Executing command: $command"
-        echo "Redirecting logs to: $log_file"
-        # 使用 eval（需确保 command 内容安全）
-        eval "nohup $command >> \"$log_file\" 2>&1 &"
-    elif [[ "$log_mode" == "native" ]]; then
-        echo "Executing command: $command"
-        echo "Using service's native logging."
-        # 使用 eval（需确保 command 内容安全）
-        # 将 nohup 的输出重定向到 /dev/null，让服务自行处理日志
-        eval "nohup $command > /dev/null 2>&1 &"
-    else
-        echo "Error: Invalid log mode '$log_mode' for $name. Use 'redirect' or 'native'."
-        return 1
-    fi
+    echo "Starting $name ..."
+    echo "Executing command: $command"
+    # 当 command 变量包含带有空格的参数时，使用双引号会将整个命令字符串当作单一命令执行
+    # 例如：如果 command="java -jar app.jar --param value"，会被当作文件名而非命令执行
+    # 使用 eval（需确保 command 内容安全）
+    # 将 nohup 的输出重定向到 /dev/null，让服务自行处理日志
+    eval "nohup $command > /dev/null 2>&1 &"
 
     local new_pid=$!
     echo $new_pid > "$pid_file"
@@ -136,11 +109,6 @@ start_generic_process() {
     done
 
     echo "Failed to start $name."
-    if [[ "$log_mode" == "redirect" ]]; then
-        echo "Check logs at $log_file."
-    else
-        echo "Check the service's native log files."
-    fi
     rm -f "$pid_file" # 清理失败的 PID 文件
     return 1
 
@@ -205,9 +173,7 @@ start_redis() {
     start_generic_process \
         "${WORK_DIR}/redis/bin/redis-server ${WORK_DIR}/redis/conf/redis.conf" \
         "$REDIS_PID_FILE" \
-        "Redis" \
-        "native" \
-        "" # 空字符串，因为不重定向
+        "Redis"
 }
 stop_redis() {
     stop_process "$REDIS_PID_FILE" "Redis"
@@ -224,9 +190,7 @@ start_java() {
     start_generic_process \
         "${WORK_DIR}/jre/bin/java -jar ${WORK_DIR}/app.jar" \
         "$JAVA_PID_FILE" \
-        "Java Application" \
-        "redirect" \
-        "$JAVA_LOG_FILE"
+        "Java Application"
 }
 stop_java() {
     stop_process "$JAVA_PID_FILE" "Java Application"
@@ -239,13 +203,10 @@ restart_java() {
 
 # ---- Nginx ----
 start_nginx() {
-     # 调用通用函数，指定使用原生日志模式
     start_generic_process \
         "${WORK_DIR}/nginx/sbin/nginx -c ${WORK_DIR}/nginx/conf/nginx.conf" \
         "$NGINX_PID_FILE" \
-        "Nginx" \
-        "native" \
-        "" # 空字符串，因为不重定向
+        "Nginx"
 }
 stop_nginx() {
     stop_process "$NGINX_PID_FILE" "Nginx"

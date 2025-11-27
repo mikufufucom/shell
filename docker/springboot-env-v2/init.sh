@@ -53,12 +53,17 @@ done
 
 echo "Starting initialization script..."
 
+echo "Creating log directories..."
+# 日志目录
+LOG_BASE_DIR="/opt/app/logs"
+mkdir -p "${LOG_BASE_DIR}/mysql" "${LOG_BASE_DIR}/nginx" "${LOG_BASE_DIR}/redis" "${LOG_BASE_DIR}/java"
+find "${LOG_BASE_DIR}" -mindepth 1 -maxdepth 1 -type d
+
 # --- 0. 创建 MySQL 配置文件目录和文件 ---
 echo "Creating MySQL configuration directory and file..."
 mkdir -p /opt/app/mysql/conf
 mkdir -p /opt/app/mysql/data
 mkdir -p /opt/app/mysql/run
-mkdir -p /opt/app/mysql/logs
 
 # 定义 MySQL 配置文件路径
 MYSQL_CUSTOM_CONF_FILE="/opt/app/mysql/conf/my.cnf"
@@ -87,9 +92,9 @@ innodb_temp_data_file_path=ibtmp1:12M:autoextend:max:500M
 # skip-networking # 如果只想通过 socket 连接可以启用
 # character-set-server = utf8mb4
 # collation-server = utf8mb4_unicode_ci
-log-error=/opt/app/mysql/logs/mysql_error.log
+log-error=${LOG_BASE_DIR}/mysql/mysql_error.log
 slow-query-log=1
-slow-query-log-file=/opt/app/mysql/logs/slow.log
+slow-query-log-file=${LOG_BASE_DIR}/mysql/slow.log
 long_query_time=2
 
 [client]
@@ -114,7 +119,7 @@ if [ ! -d "/opt/app/mysql/data/mysql" ]; then
   chown -R mysql:mysql /opt/app/mysql/data
   chown -R mysql:mysql /opt/app/mysql/run
   chown -R mysql:mysql /opt/app/mysql/conf
-  chown -R mysql:mysql /opt/app/mysql/logs
+  chown -R mysql:mysql "${LOG_BASE_DIR}"/mysql
   # 使用自定义配置文件进行初始化
   mysqld --defaults-file="$MYSQL_CUSTOM_CONF_FILE" --initialize-insecure --user=mysql
 else

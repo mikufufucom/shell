@@ -270,7 +270,7 @@ esac
 # 执行对应的操作
 case "$SERVICE" in
     mysql)
-        "restart_$SERVICE" # 对于 MySQL，直接调用其特定函数
+        "${ACTION}_mysql" # 调用 MySQL 特定的函数
         ;;
     redis|java|nginx)
         "${ACTION}_${SERVICE}" # 对于其他服务，组合动作用函数名

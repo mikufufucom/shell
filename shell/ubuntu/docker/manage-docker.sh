@@ -151,7 +151,7 @@ main() {
 
                 # 最终检查
                 if [ "$COMPOSE_UP_SUCCESS" = false ]; then
-                    echo "${RED}[✗] 无法使用 'docker compose up -d' 或 'docker-compose up -d' 启动服务。${NC}"
+                    echo -e "${RED}[✗] 无法使用 'docker compose up -d' 或 'docker-compose up -d' 启动服务。${NC}"
                     exit 1 # 以非零状态退出，表示脚本执行失败
                 fi
                 ;;

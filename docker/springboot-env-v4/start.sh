@@ -186,9 +186,10 @@ restart_redis() {
 
 # ---- Java Application ----
 start_java() {
+    jar_file=$(basename ${WORK_DIR}/java/*.jar)
     # 调用通用函数，指定重定向日志模式并提供日志文件路径
     start_generic_process \
-        "${WORK_DIR}/jre/bin/java -jar ${WORK_DIR}/java/app.jar" \
+        "${WORK_DIR}/jre/bin/java -jar ${WORK_DIR}/java/${jar_file}" \
         "$JAVA_PID_FILE" \
         "Java Application"
 }

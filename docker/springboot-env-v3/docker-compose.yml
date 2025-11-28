@@ -1,0 +1,20 @@
+services:
+  app-server:
+    container_name: app
+    image: ${APP_IMAGE_NAME:-app}:${APP_IMAGE_TAG:-0.0.1}
+    networks:
+      - app-network
+    ports:
+      - "${APP_HTTP_PORT:-80}:80"
+      - "${APP_MYSQL_PORT:-3306}:3306"
+      - "${APP_REDIS_PORT:-6379}:6379"
+    restart: always
+    volumes:
+      - ${APP_LOGS_PATH:-./logs}:/opt/app/logs
+
+networks:
+  app-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${APP_NETWORK_SUBNET:-172.20.0.0/16}

@@ -74,7 +74,7 @@ if [ ! -f "$MYSQL_CUSTOM_CONF_FILE" ]; then
     cat > "$MYSQL_CUSTOM_CONF_FILE" <<EOL
 [mysqld]
 # 基本路径设置
-basedir=/usr
+basedir=/opt/app/mysql
 datadir=/opt/app/mysql/data
 socket=/opt/app/mysql/run/mysqld.sock
 pid-file=/opt/app/mysql/run/mysqld.pid
@@ -129,7 +129,7 @@ fi
 # 启动 MySQL 实例
 echo "Starting MySQL server with custom config..."
 # 使用自定义配置文件启动 MySQL
-/usr/sbin/mysqld --defaults-file="$MYSQL_CUSTOM_CONF_FILE" \
+/opt/app/mysql/bin/mysqld --defaults-file="$MYSQL_CUSTOM_CONF_FILE" \
   --user=mysql \
   &
 MYSQL_PID=$!
@@ -152,15 +152,15 @@ echo "MySQL started."
 echo "Configuring MySQL user and database..."
 
 # 设置 root 密码
-mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -e \
+/opt/app/mysql/bin/mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -e \
   "ALTER USER 'root'@'localhost' IDENTIFIED BY '${MYSQL_ROOT_PASS}';"
 
 # 创建数据库
-mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
+/opt/app/mysql/bin/mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
   "CREATE DATABASE IF NOT EXISTS \`${DB_NAME}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
 
 # 创建应用用户并授权
-mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
+/opt/app/mysql/bin/mysql --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" -e \
   "CREATE USER IF NOT EXISTS '${MYSQL_APP_USER}'@'localhost' IDENTIFIED BY '${MYSQL_APP_PASS}'; \
    GRANT ALL PRIVILEGES ON \`${DB_NAME}\`.* TO '${MYSQL_APP_USER}'@'localhost'; \
    FLUSH PRIVILEGES;"
@@ -172,7 +172,7 @@ if [ -d "$SQL_DIR" ]; then
     for sql_file in "$SQL_DIR"/*.sql; do
         if [ -f "$sql_file" ]; then
             echo "Running $sql_file"
-            mysql --socket=/opt/app/mysql/run/mysqld.sock \
+            /opt/app/mysql/bin/mysql --socket=/opt/app/mysql/run/mysqld.sock \
                   -u root -p"${MYSQL_ROOT_PASS}" \
                   "${DB_NAME}" < "$sql_file"
         fi
@@ -187,7 +187,7 @@ cleanup_and_shutdown_mysql() {
   echo "Shutting down MySQL gracefully..."
 
   # 使用 mysqladmin 关闭（推荐方式）
-  if mysqladmin --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" shutdown; then
+  if /opt/app/mysql/bin/mysqladmin --socket=/opt/app/mysql/run/mysqld.sock -u root -p"${MYSQL_ROOT_PASS}" shutdown; then
     echo "MySQL shutdown command sent successfully."
   else
     echo "Failed to send shutdown command, killing process $MYSQL_PID..."

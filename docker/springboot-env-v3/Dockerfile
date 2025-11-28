@@ -105,8 +105,7 @@ COPY --from=redis-builder /opt/app/redis /opt/app/redis
 COPY --from=java-builder /opt/app/jre /opt/app/jre
 
 # --- 复制依赖项 (注意顺序) ---
-# 复制 MySQL deb 包 (较少变化)
-COPY ./mysql/mysql-server_8.4.7-1ubuntu22.04_amd64.deb-bundle.tar /tmp/mysql-deb-bundle.tar
+COPY ./mysql/mysql-8.4.7-linux-glibc2.28-x86_64-minimal.tar.xz /tmp/mysql.tar.xz
 
 # --- 复制应用资源 (较常变化) ---
 # 复制静态资源
@@ -124,24 +123,20 @@ COPY ./bin/ /opt/app/bin/
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     set -eux; \
-    cd /tmp && \
     apt-get update && \
-    mkdir mysql-debs && \
-    tar xf mysql-deb-bundle.tar -C mysql-debs && \
-    dpkg -i mysql-debs/*.deb || true && \
-    # 重新更新包列表并修复依赖
-    apt-get update && \
-    apt-get install -f -y && \
-    # 设置 root 密码为空，允许无密码登录（后续 init.sh 中会设置）
-    echo "mysql-community-server mysql-community-server/root-pass password ''" | debconf-set-selections && \
-    echo "mysql-community-server mysql-community-server/re-root-pass password ''" | debconf-set-selections && \
-    # 清理安装包和缓存
-    rm -rf /tmp/mysql-deb-bundle.tar /tmp/mysql-debs && \
+    apt install -y libaio1 libnuma1 xz-utils && \
+    mkdir -p /opt/app/mysql && \
+    tar -Jxf /tmp/mysql.tar.xz -C /opt/app/mysql --strip-components=1 && \
+    groupadd mysql && \
+    useradd -r -g mysql -s /bin/false mysql && \
     # APT 缓存清理
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
+    rm -rf /tmp/mysql.tar.xz && \
     # 创建 MySQL 数据目录
     mkdir -p /opt/app/mysql/data && \
+    # 授权给 mysql 用户
+    chown -R mysql:mysql /opt/app/mysql && \
     chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh
 
 # --- 声明端口 ---

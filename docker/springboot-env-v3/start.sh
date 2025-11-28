@@ -135,7 +135,7 @@ start_mysql() {
     echo "Starting MySQL (using native logging)..."
     # 启动 MySQL，不重定向输出，让它使用 my.cnf 中的配置
     # 注意：确保 my.cnf 中设置了正确的 log-error 路径
-    nohup mysqld \
+    nohup /opt/app/mysql/bin/mysqld \
         --defaults-file=/opt/app/mysql/conf/my.cnf \
         --pid-file="$MYSQL_PID_FILE" \
         --user=mysql \

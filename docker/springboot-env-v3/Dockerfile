@@ -80,6 +80,27 @@ RUN set -eux; \
     mkdir -p /opt/app/jre && \
     tar xzf openjdk-jre.tar.gz --strip-components=1 -C /opt/app/jre
 
+# ==============================
+# Build Stage for MySQL
+# ==============================
+FROM ubuntu:22.04 AS mysql-builder
+
+WORKDIR /build
+
+# 复制 MySQL 二进制压缩包
+COPY ./mysql/mysql-8.4.7-linux-glibc2.28-x86_64-minimal.tar.xz /build/mysql.tar.xz
+
+# 解压 MySQL 到临时目录
+RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
+    sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
+    set -eux; \
+    apt-get update && \
+    # 安装xz 解压工具
+    apt install -y xz-utils && \
+    # 解压 MySQL 到 /opt/app/mysql
+    mkdir -p /opt/app/mysql && \
+    tar -Jxf /build/mysql.tar.xz -C /opt/app/mysql --strip-components=1 && \
+    rm /build/mysql.tar.xz # 清理构建阶段不必要的文件
 
 # ==============================
 # Final Runtime Stage
@@ -103,9 +124,8 @@ WORKDIR /opt/app
 COPY --from=nginx-builder /opt/app/nginx /opt/app/nginx
 COPY --from=redis-builder /opt/app/redis /opt/app/redis
 COPY --from=java-builder /opt/app/jre /opt/app/jre
-
-# --- 复制依赖项 (注意顺序) ---
-COPY ./mysql/mysql-8.4.7-linux-glibc2.28-x86_64-minimal.tar.xz /tmp/mysql.tar.xz
+# --- 从新的 MySQL 构建阶段复制已解压的 MySQL 目录 并且赋予mysql用户权限 ---
+COPY --chown=mysql:mysql --from=mysql-builder /opt/app/mysql /opt/app/mysql
 
 # --- 复制应用资源 (较常变化) ---
 # 复制静态资源
@@ -117,26 +137,21 @@ COPY ./*.jar /opt/app/app.jar
 # 复制脚本 (最后复制经常修改的)
 COPY ./bin/ /opt/app/bin/
 
-
-# --- 安装和配置 MySQL ---
-# 1. 替换源并安装 (拆分大 RUN 指令)
+# --- 安装运行 MySQL 所需的依赖 (保留这部分!) ---
+# 注意: 即使 MySQL 文件来自构建阶段，其运行时仍需要这些基础库
+# --- 安装和配置 MySQL 运行时依赖及用户 ---
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     set -eux; \
     apt-get update && \
-    apt install -y libaio1 libnuma1 xz-utils && \
-    mkdir -p /opt/app/mysql && \
-    tar -Jxf /tmp/mysql.tar.xz -C /opt/app/mysql --strip-components=1 && \
+    # 安装 MySQL 运行时必需的库 (保留!)
+    # <-- 关键：保留这些依赖
+    apt install -y libaio1 libnuma1 && \
     groupadd mysql && \
     useradd -r -g mysql -s /bin/false mysql && \
     # APT 缓存清理
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \
-    rm -rf /tmp/mysql.tar.xz && \
-    # 创建 MySQL 数据目录
-    mkdir -p /opt/app/mysql/data && \
-    # 授权给 mysql 用户
-    chown -R mysql:mysql /opt/app/mysql && \
     chmod +x /opt/app/bin/init.sh /opt/app/bin/start.sh
 
 # --- 声明端口 ---

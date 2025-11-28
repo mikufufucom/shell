@@ -120,6 +120,10 @@ ENV PATH=$JAVA_HOME/bin:$MYSQL_HOME/bin:$REDIS_HOME/bin:$NGINX_HOME/sbin:$PATH
 # 设置工作目录
 WORKDIR /opt/app
 
+# --- 创建 MySQL 用户 ---
+RUN groupadd mysql && \
+    useradd -r -g mysql -s /bin/false mysql
+
 # --- 从构建阶段复制二进制文件 ---
 COPY --from=nginx-builder /opt/app/nginx /opt/app/nginx
 COPY --from=redis-builder /opt/app/redis /opt/app/redis
@@ -139,7 +143,7 @@ COPY ./bin/ /opt/app/bin/
 
 # --- 安装运行 MySQL 所需的依赖 (保留这部分!) ---
 # 注意: 即使 MySQL 文件来自构建阶段，其运行时仍需要这些基础库
-# --- 安装和配置 MySQL 运行时依赖及用户 ---
+# --- 安装 MySQL 运行时依赖 ---
 RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     sed -i 's|http://security.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu/|g' /etc/apt/sources.list && \
     set -eux; \
@@ -147,8 +151,6 @@ RUN sed -i 's|http://archive.ubuntu.com/ubuntu/|http://mirrors.aliyun.com/ubuntu
     # 安装 MySQL 运行时必需的库 (保留!)
     # <-- 关键：保留这些依赖
     apt install -y libaio1 libnuma1 && \
-    groupadd mysql && \
-    useradd -r -g mysql -s /bin/false mysql && \
     # APT 缓存清理
     apt-get clean && \
     rm -rf /var/lib/apt/lists/* && \

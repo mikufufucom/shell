@@ -2,54 +2,12 @@
 
 set -e # 遇到错误立即退出
 
-# ============ 参数解析与默认值设置 ============
-MYSQL_ROOT_PASS="mysql123456"
-DB_NAME="app_db"
-MYSQL_APP_USER="user"
-MYSQL_APP_PASS="app123456"
-REDIS_PASS="redis123456"
-
-# 解析命令行参数
-while [[ $# -gt 0 ]]; do
-  case $1 in
-    --mysql-root-pass)
-      MYSQL_ROOT_PASS="$2"
-      shift 2
-      ;;
-    --db-name)
-      DB_NAME="$2"
-      shift 2
-      ;;
-    --mysql-app-user)
-      MYSQL_APP_USER="$2"
-      shift 2
-      ;;
-    --mysql-app-pass)
-      MYSQL_APP_PASS="$2"
-      shift 2
-      ;;
-    --redis-pass)
-      REDIS_PASS="$2"
-      shift 2
-      ;;
-    -h|--help)
-      echo "Usage: $0 [OPTIONS]"
-      echo "Options:"
-      echo "  --mysql-root-pass PASSWD   MySQL root password (default: mysql123456)"
-      echo "  --db-name DBNAME           MySQL application database name (default: app_db)"
-      echo "  --mysql-app-user USERNAME  MySQL application username (default: user)"
-      echo "  --mysql-app-pass PASSWD    MySQL application user password (default: app123456)"
-      echo "  --redis-pass PASSWD        Redis requirepass password (default: redis123456)"
-      echo "  -h, --help                 Show this help message"
-      exit 0
-      ;;
-    *)
-      echo "Unknown option: $1"
-      echo "Use --help for usage."
-      exit 1
-      ;;
-  esac
-done
+echo "Welcome to the initialization script!"
+echo "  - MYSQL_ROOT_PASS: ${MYSQL_ROOT_PASS:-mysql123456}"
+echo "  - DB_NAME: ${DB_NAME:-app_db}"
+echo "  - MYSQL_APP_USER: ${MYSQL_APP_USER:-user}"
+echo "  - MYSQL_APP_PASS: ${MYSQL_APP_PASS:-app123456}"
+echo "  - REDIS_PASS: ${REDIS_PASS:-redis123456}"
 
 echo "Starting initialization script..."
 

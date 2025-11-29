@@ -7,7 +7,7 @@ cd "${WORK_DIR}" || { echo "Error: Failed to change directory to ${WORK_DIR}"; e
 
 # 判断是否已初始化
 if [ ! -d "/opt/app/mysql/data/mysql" ] && [ -f "/opt/app/bin/init.sh" ]; then
-  /opt/app/bin/init.sh --db-name blog
+  /opt/app/bin/init.sh
   if [ $? -ne 0 ]; then
       echo "Error: Failed to run init.sh"
       exit 1

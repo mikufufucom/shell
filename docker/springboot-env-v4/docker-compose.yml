@@ -9,6 +9,13 @@ services:
       - "${APP_MYSQL_PORT:-3306}:3306"
       - "${APP_REDIS_PORT:-6379}:6379"
     restart: always
+    environment:
+        - DB_NAME=${DB_NAME:-blog}
+        - MYSQL_ROOT_PASS=${MYSQL_ROOT_PASS:-mysql123456}
+        - MYSQL_APP_USER=${MYSQL_APP_USER:-user}
+        - MYSQL_APP_PASS=${MYSQL_APP_PASS:-app123456}
+        - REDIS_PASS=${REDIS_PASS:-redis123456}
+
     volumes:
       - ${APP_LOGS_PATH:-./logs}:/opt/app/logs
       - ${APP_PATH:-./java}:/opt/app/java
